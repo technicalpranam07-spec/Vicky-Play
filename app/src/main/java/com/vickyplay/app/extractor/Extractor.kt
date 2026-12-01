@@ -14,6 +14,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream
 import org.schabi.newpipe.extractor.search.SearchInfo
+import java.io.Serializable
 
 data class VideoItem(
     val id: String,
@@ -21,11 +22,21 @@ data class VideoItem(
     val uploader: String,
     val thumbnail: String?,
     val duration: Long,
-)
+) : Serializable
 
 data class SearchPage(
     val items: List<VideoItem>,
     val next: Page?,
+)
+
+data class HomeCursor(
+    val musicNext: Page?,
+    val trendNext: Page?,
+)
+
+data class HomePage(
+    val items: List<VideoItem>,
+    val cursor: HomeCursor,
 )
 
 object Extractor {
@@ -33,6 +44,10 @@ object Extractor {
     val poTokenProvider = PoTokenGenerator()
 
     private val service get() = ServiceList.YouTube
+
+    private const val TAG = "Extractor"
+    private const val HOME_MUSIC_QUERY = "trending songs"
+    private const val MUSIC_FILTER = "music_songs"
 
     fun search(query: String): SearchPage {
         val handler = service.searchQHFactory.fromQuery(query, listOf("videos"), null)
@@ -46,6 +61,93 @@ object Extractor {
         return SearchPage(items = page.items.toItems(), next = page.nextPage)
     }
 
+    fun searchMusic(query: String): SearchPage {
+        val handler = service.searchQHFactory.fromQuery(query, listOf(MUSIC_FILTER), null)
+        val info = SearchInfo.getInfo(service, handler)
+        return SearchPage(items = info.relatedItems.toItems(), next = info.nextPage)
+    }
+
+    fun searchMusicNext(query: String, next: Page): SearchPage {
+        val handler = service.searchQHFactory.fromQuery(query, listOf(MUSIC_FILTER), null)
+        val page = SearchInfo.getMoreItems(service, handler, next)
+        return SearchPage(items = page.items.toItems(), next = page.nextPage)
+    }
+
+    fun homeFirst(): HomePage {
+        val collected = LinkedHashMap<String, VideoItem>()
+
+        val music = runCatching { searchMusic(HOME_MUSIC_QUERY) }
+            .onFailure { Log.w(TAG, "Music feed failed: ${it.message}") }
+            .getOrNull()
+        val trending = runCatching { trendingFirst() }
+            .onFailure { Log.w(TAG, "Trending feed failed: ${it.message}") }
+            .getOrNull()
+
+        music?.items?.forEach { collected[it.id] = it }
+        trending?.items?.forEach { collected.putIfAbsent(it.id, it) }
+
+        if (collected.isEmpty()) {
+            runCatching { search("trending videos") }
+                .getOrNull()
+                ?.items
+                ?.forEach { collected[it.id] = it }
+        }
+
+        return HomePage(
+            items = collected.values.take(30),
+            cursor = HomeCursor(music?.next, trending?.next),
+        )
+    }
+
+    fun homeMore(cursor: HomeCursor): HomePage {
+        val collected = LinkedHashMap<String, VideoItem>()
+        var musicNext = cursor.musicNext
+        var trendNext = cursor.trendNext
+
+        val musicPage = musicNext
+        if (musicPage != null) {
+            runCatching { searchMusicNext(HOME_MUSIC_QUERY, musicPage) }
+                .onSuccess { page ->
+                    page.items.forEach { collected[it.id] = it }
+                    musicNext = page.next
+                }
+                .onFailure {
+                    Log.w(TAG, "Music page failed: ${it.message}")
+                    musicNext = null
+                }
+        }
+
+        val trendPage = trendNext
+        if (trendPage != null) {
+            runCatching { trendingNext(trendPage) }
+                .onSuccess { page ->
+                    page.items.forEach { collected.putIfAbsent(it.id, it) }
+                    trendNext = page.next
+                }
+                .onFailure {
+                    Log.w(TAG, "Trending page failed: ${it.message}")
+                    trendNext = null
+                }
+        }
+
+        return HomePage(items = collected.values.take(30), cursor = HomeCursor(musicNext, trendNext))
+    }
+
+    fun trendingFirst(): SearchPage {
+        val page = service.kioskList.defaultKioskExtractor.initialPage
+        return SearchPage(items = page.items.toItems(), next = page.nextPage)
+    }
+
+    fun trendingNext(next: Page): SearchPage {
+        val page = service.kioskList.getDefaultKioskExtractor(next).initialPage
+        return SearchPage(items = page.items.toItems(), next = page.nextPage)
+    }
+
+    fun related(videoId: String): List<VideoItem> {
+        val info = StreamInfo.getInfo("$YOUTUBE_FRONTEND_URL/watch?v=$videoId")
+        return info.relatedItems.toItems().take(20)
+    }
+
     private fun List<org.schabi.newpipe.extractor.InfoItem>.toItems() = mapNotNull { item ->
         val stream = item as? org.schabi.newpipe.extractor.stream.StreamInfoItem
             ?: return@mapNotNull null
@@ -57,8 +159,6 @@ object Extractor {
             duration = stream.duration,
         )
     }
-
-    private const val TAG = "Extractor"
 
     fun streams(videoId: String): Streams {
         return try {

@@ -4,40 +4,44 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.vickyplay.app.R
+import com.vickyplay.app.data.FavItem
+import com.vickyplay.app.data.FavouriteStore
+import com.vickyplay.app.extractor.Extractor
 import com.vickyplay.app.extractor.VideoItem
 import com.vickyplay.app.playback.PlaybackService
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @UnstableApi
 class PlayerActivity : AppCompatActivity() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private lateinit var playerView: PlayerView
-    private lateinit var audioInfo: View
-    private lateinit var modeButton: Button
     private lateinit var titleText: TextView
     private lateinit var uploaderText: TextView
-    private lateinit var audioThumb: ImageView
-    private lateinit var audioTitle: TextView
-    private lateinit var audioUploader: TextView
+    private lateinit var heart: ImageView
+    private lateinit var modeButton: TextView
+    private lateinit var relatedLabel: TextView
+    private lateinit var relatedAdapter: VideoAdapter
 
     private var videoId: String? = null
     private var title: String = ""
     private var uploader: String = ""
     private var thumbnail: String? = null
-    private var audioOnly: Boolean = false
+    private var relatedJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,7 +51,6 @@ class PlayerActivity : AppCompatActivity() {
         title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         uploader = intent.getStringExtra(EXTRA_UPLOADER).orEmpty()
         thumbnail = intent.getStringExtra(EXTRA_THUMBNAIL)
-        audioOnly = intent.getBooleanExtra(EXTRA_AUDIO_ONLY, false)
 
         val id = videoId
         if (id.isNullOrEmpty()) {
@@ -56,54 +59,162 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         playerView = findViewById(R.id.player)
-        audioInfo = findViewById(R.id.audioInfo)
-        modeButton = findViewById(R.id.modeButton)
         titleText = findViewById(R.id.playerTitle)
         uploaderText = findViewById(R.id.playerUploader)
-        audioThumb = findViewById(R.id.audioThumb)
-        audioTitle = findViewById(R.id.audioTitle)
-        audioUploader = findViewById(R.id.audioUploader)
+        heart = findViewById(R.id.heart)
+        modeButton = findViewById(R.id.modeButton)
+        relatedLabel = findViewById(R.id.relatedLabel)
+        val relatedList = findViewById<RecyclerView>(R.id.relatedList)
 
-        titleText.text = title
-        uploaderText.text = uploader
-        audioTitle.text = title
-        audioUploader.text = uploader
-        ThumbLoader.load(thumbnail, audioThumb)
+        relatedAdapter = VideoAdapter(
+            layoutRes = R.layout.item_video_large,
+            onClick = ::openVideo,
+        )
+        relatedList.layoutManager = LinearLayoutManager(this)
+        relatedList.adapter = relatedAdapter
 
         findViewById<View>(R.id.back).setOnClickListener { finish() }
-        modeButton.setOnClickListener {
-            audioOnly = !audioOnly
-            applyMode()
-            PlaybackService.play(this, id, title, uploader, thumbnail, audioOnly)
-        }
+        heart.setOnClickListener { toggleFavourite() }
+        modeButton.setOnClickListener { switchToAudio() }
 
-        applyMode()
+        bindUi()
+        updateHeart()
+        loadRelated(id)
+
         if (PlaybackService.instance?.isCurrent(id) != true) {
-            PlaybackService.play(this, id, title, uploader, thumbnail, audioOnly)
+            PlaybackService.play(this, id, title, uploader, thumbnail, false)
         }
 
-        scope.launch {
-            PlaybackService.playerFlow.collect { player ->
-                if (player == null) {
-                    playerView.player = null
-                } else if (playerView.player !== player) {
-                    playerView.player = player
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    PlaybackService.playerFlow.collect { player ->
+                        if (player == null) {
+                            playerView.player = null
+                        } else if (playerView.player !== player) {
+                            playerView.player = player
+                        }
+                    }
                 }
-            }
-        }
-        scope.launch {
-            PlaybackService.errorFlow.collect { message ->
-                if (!message.isNullOrEmpty()) {
-                    Toast.makeText(this@PlayerActivity, message, Toast.LENGTH_LONG).show()
+                launch {
+                    PlaybackService.nowPlayingFlow.collect { np ->
+                        if (np != null && np.id == videoId) {
+                            if (np.title.isNotEmpty()) title = np.title
+                            if (np.uploader.isNotEmpty()) uploader = np.uploader
+                            if (np.thumbnail != null) thumbnail = np.thumbnail
+                            bindUi()
+                            updateHeart()
+                        }
+                    }
+                }
+                launch {
+                    PlaybackService.errorFlow.collect { message ->
+                        if (!message.isNullOrEmpty()) {
+                            Toast.makeText(this@PlayerActivity, message, Toast.LENGTH_LONG).show()
+                        }
+                    }
                 }
             }
         }
     }
 
-    private fun applyMode() {
-        audioInfo.visibility = if (audioOnly) View.VISIBLE else View.GONE
-        playerView.keepScreenOn = !audioOnly
-        modeButton.text = getString(if (audioOnly) R.string.switch_to_video else R.string.switch_to_audio)
+    private fun bindUi() {
+        titleText.text = title
+        uploaderText.text = uploader
+        modeButton.setText(R.string.switch_to_audio)
+        playerView.keepScreenOn = true
+    }
+
+    private fun openVideo(item: VideoItem) {
+        videoId = item.id
+        title = item.title
+        uploader = item.uploader
+        thumbnail = item.thumbnail
+        bindUi()
+        updateHeart()
+        if (PlaybackService.instance?.isCurrent(item.id) != true) {
+            PlaybackService.play(this, item.id, item.title, item.uploader, item.thumbnail, false)
+        }
+        loadRelated(item.id)
+    }
+
+    private fun loadRelated(id: String) {
+        relatedJob?.cancel()
+        relatedJob = lifecycleScope.launch {
+            val items = runCatching {
+                withContext(Dispatchers.IO) { Extractor.related(id) }
+            }.getOrDefault(emptyList())
+            if (videoId != id) return@launch
+            relatedAdapter.submit(items, false)
+            val hasItems = items.isNotEmpty()
+            relatedLabel.visibility = if (hasItems) View.VISIBLE else View.GONE
+            relatedLabel.parent?.let { parent ->
+                if (parent is View) parent.requestLayout()
+            }
+        }
+    }
+
+    private fun toggleFavourite() {
+        val id = videoId ?: return
+        val added = FavouriteStore.toggle(
+            FavItem(
+                id = id,
+                title = title,
+                uploader = uploader,
+                thumbnail = thumbnail,
+                duration = 0L,
+                type = FavItem.TYPE_VIDEO,
+            ),
+        )
+        updateHeart()
+        Toast.makeText(
+            this,
+            if (added) R.string.added_fav else R.string.removed_fav,
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    private fun updateHeart() {
+        val id = videoId
+        val fav = id != null && FavouriteStore.isFavourite(id)
+        heart.setImageResource(if (fav) R.drawable.ic_favourite_filled else R.drawable.ic_favourite)
+        heart.imageTintList = android.content.res.ColorStateList.valueOf(
+            androidx.core.content.ContextCompat.getColor(
+                this,
+                if (fav) R.color.red else R.color.text,
+            ),
+        )
+    }
+
+    private fun switchToAudio() {
+        val id = videoId ?: return
+        val svc = PlaybackService.instance
+        val wasPlaying = svc?.isAudioOnly() == false
+        if (svc != null) {
+            svc.retryWithMode(true)
+        } else {
+            PlaybackService.play(this, id, title, uploader, thumbnail, true)
+        }
+        if (wasPlaying || svc == null) {
+            startActivity(Intent(this, AudioPlayerActivity::class.java))
+        }
+        finish()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val id = intent.getStringExtra(EXTRA_ID) ?: return
+        videoId = id
+        title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
+        uploader = intent.getStringExtra(EXTRA_UPLOADER).orEmpty()
+        thumbnail = intent.getStringExtra(EXTRA_THUMBNAIL)
+        bindUi()
+        updateHeart()
+        loadRelated(id)
+        if (PlaybackService.instance?.isCurrent(id) != true) {
+            PlaybackService.play(this, id, title, uploader, thumbnail, false)
+        }
     }
 
     override fun onStart() {
@@ -117,28 +228,8 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        scope.cancel()
+        relatedJob?.cancel()
         super.onDestroy()
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        val id = intent.getStringExtra(EXTRA_ID) ?: return
-        videoId = id
-        title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
-        uploader = intent.getStringExtra(EXTRA_UPLOADER).orEmpty()
-        thumbnail = intent.getStringExtra(EXTRA_THUMBNAIL)
-        audioOnly = intent.getBooleanExtra(EXTRA_AUDIO_ONLY, false)
-        titleText.text = title
-        uploaderText.text = uploader
-        audioTitle.text = title
-        audioUploader.text = uploader
-        ThumbLoader.load(thumbnail, audioThumb)
-        applyMode()
-        if (PlaybackService.instance?.isCurrent(id) != true) {
-            PlaybackService.play(this, id, title, uploader, thumbnail, audioOnly)
-        }
     }
 
     companion object {

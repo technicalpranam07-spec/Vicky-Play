@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Vicky Play</string>
+    <string name="brand">Vickyyyy Play</string>
     <string name="search_hint">Search videos</string>
+    <string name="home_search_hint">Search YouTube</string>
+    <string name="audio_search_hint">Search music &amp; songs</string>
     <string name="search">Search</string>
     <string name="empty_hint">Search any video to start playing</string>
     <string name="play_video">Play as Video</string>
@@ -9,4 +12,68 @@
     <string name="switch_to_audio">Audio</string>
     <string name="switch_to_video">Video</string>
     <string name="error_generic">Something went wrong</string>
+    <string name="error_loading">Could not load content. Check your connection.</string>
+
+    <string name="nav_home">Home</string>
+    <string name="nav_audio">Audio</string>
+    <string name="nav_favourite">Favourite</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="related_videos">Related videos</string>
+    <string name="favourites_title">Your Favourites</string>
+    <string name="favourites_empty">No favourites yet.\nTap the heart on any song or video to save it here.</string>
+    <string name="home_empty">No videos found. Pull to try again.</string>
+    <string name="audio_empty">No songs found. Try another search.</string>
+    <string name="loading">Loading…</string>
+
+    <string name="audio_badge">AUDIO</string>
+    <string name="video_badge">VIDEO</string>
+    <string name="favourite">Favourite</string>
+    <string name="remove">Remove</string>
+    <string name="added_fav">Added to favourites</string>
+    <string name="removed_fav">Removed from favourites</string>
+
+    <string name="now_playing">Now Playing</string>
+    <string name="nothing_playing">Nothing is playing</string>
+
+    <string name="settings_profile_name">Vicky Play</string>
+    <string name="settings_handle">@vickyyyyvarma</string>
+    <string name="settings_tagline">Music &amp; videos, your way.</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_dark_mode">Dark mode</string>
+    <string name="settings_dark_desc">Switch between dark and light theme</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_made_for">Made for Vickyyyy Varma</string>
+
+    <string name="dj_mode">DJ MODE</string>
+    <string name="dj_subtitle">Studio grade sound engine</string>
+    <string name="dj_master_volume">Master Volume</string>
+    <string name="dj_volume_hint">0 – 1000% digital gain with anti-clipping</string>
+    <string name="dj_presets">Presets</string>
+    <string name="dj_equalizer">Equalizer</string>
+    <string name="dj_reset">Reset</string>
+    <string name="dj_control_bass">Bass</string>
+    <string name="dj_control_deep_bass">Deep Bass</string>
+    <string name="dj_control_mid">Mid</string>
+    <string name="dj_control_treble">Treble</string>
+    <string name="dj_control_vocal">Vocal</string>
+    <string name="dj_control_surround">3D Surround</string>
+    <string name="dj_control_stereo">Stereo Width</string>
+    <string name="dj_control_clarity">Clarity</string>
+    <string name="dj_control_loudness">Loudness</string>
+    <string name="dj_control_dynamic">Dynamic</string>
+    <string name="dj_control_reverb">Reverb</string>
+    <string name="dj_control_echo">Echo</string>
+    <string name="dj_preset_normal">Normal</string>
+    <string name="dj_preset_bass">Bass Boost</string>
+    <string name="dj_preset_deep_bass">Deep Bass</string>
+    <string name="dj_preset_vocal">Vocal</string>
+    <string name="dj_preset_treble">Treble</string>
+    <string name="dj_preset_surround">3D Surround</string>
+    <string name="dj_preset_loudness">Loudness</string>
+    <string name="dj_preset_night">Night</string>
+    <string name="dj_preset_party">Party</string>
+    <string name="dj_preset_acoustic">Acoustic</string>
+    <string name="dj_long_press_hint">Long press the Vickyyyy Play title for DJ Mode</string>
 </resources>

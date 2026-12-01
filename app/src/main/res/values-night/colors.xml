@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FF0F0F12</color>
+    <color name="surface">#FF1C1C22</color>
+    <color name="card">#FF17171C</color>
+    <color name="nav_bg">#FF121216</color>
+    <color name="divider">#FF26262E</color>
+    <color name="text">#FFFFFFFF</color>
+    <color name="text_dim">#FFAAAAAA</color>
+    <color name="red">#FFFF1E56</color>
+    <color name="ic_launcher_background">#0A0A12</color>
+
+    <color name="dj_bg">#FF07070B</color>
+    <color name="dj_panel">#FF12121A</color>
+    <color name="dj_panel_2">#FF1B1B26</color>
+    <color name="dj_accent">#FFFF2D6B</color>
+    <color name="dj_accent_2">#FF29D8FF</color>
+    <color name="dj_text">#FFF4F4F8</color>
+    <color name="dj_text_dim">#FF8C8CA0</color>
+</resources>

@@ -4,138 +4,94 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.view.inputmethod.EditorInfo
-import android.widget.Button
-import android.widget.EditText
-import android.widget.ProgressBar
+import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
+import androidx.fragment.app.Fragment
 import com.vickyplay.app.R
-import com.vickyplay.app.extractor.Extractor
-import com.vickyplay.app.extractor.SearchPage
-import com.vickyplay.app.extractor.VideoItem
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private lateinit var adapter: SearchAdapter
-    private lateinit var searchInput: EditText
-    private lateinit var progress: ProgressBar
-    private lateinit var emptyText: TextView
-    private lateinit var list: RecyclerView
+    private var current = TAG_HOME
 
-    private var query: String? = null
-    private var nextPage: org.schabi.newpipe.extractor.Page? = null
-    private var loading = false
+    private val tabs = listOf(
+        Tab(TAG_HOME, R.id.navHome, R.id.navHomeIcon, R.id.navHomeText),
+        Tab(TAG_AUDIO, R.id.navAudio, R.id.navAudioIcon, R.id.navAudioText),
+        Tab(TAG_FAV, R.id.navFav, R.id.navFavIcon, R.id.navFavText),
+        Tab(TAG_SETTINGS, R.id.navSettings, R.id.navSettingsIcon, R.id.navSettingsText),
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        searchInput = findViewById(R.id.searchInput)
-        progress = findViewById(R.id.progress)
-        emptyText = findViewById(R.id.emptyText)
-        list = findViewById(R.id.list)
+        ensureFragments()
 
-        adapter = SearchAdapter(
-            onClick = { openPlayer(it, audioOnly = false) },
-            onLongClick = { showOptions(it) },
-        )
-        list.layoutManager = LinearLayoutManager(this)
-        list.adapter = adapter
-        list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (!recyclerView.canScrollVertically(1)) loadMore()
+        current = savedInstanceState?.getString(KEY_TAB) ?: TAG_HOME
+        select(current, force = true)
+
+        tabs.forEach { tab ->
+            findViewById<android.view.View>(tab.containerId).setOnClickListener {
+                select(tab.tag)
+            }
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (current != TAG_HOME) {
+                    select(TAG_HOME)
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
             }
         })
 
-        findViewById<Button>(R.id.searchButton).setOnClickListener { startSearch() }
-        searchInput.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                startSearch()
-                true
-            } else {
-                false
-            }
-        }
-
         requestNotificationPermission()
-        emptyText.visibility = TextView.VISIBLE
     }
 
-    private fun startSearch() {
-        val text = searchInput.text.toString().trim()
-        if (text.isEmpty()) return
-        hideKeyboard()
-        query = text
-        nextPage = null
-        setLoading(true)
-        emptyText.visibility = TextView.GONE
-        scope.launch {
-            runCatching { withContext(Dispatchers.IO) { Extractor.search(text) } }
-                .onSuccess { page ->
-                    applyPage(page, append = false)
-                    if (page.items.isEmpty()) emptyText.visibility = TextView.VISIBLE
-                }
-                .onFailure { showError(it) }
-            setLoading(false)
-        }
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(KEY_TAB, current)
+        super.onSaveInstanceState(outState)
     }
 
-    private fun loadMore() {
-        val q = query ?: return
-        val page = nextPage ?: return
-        if (loading) return
-        setLoading(true)
-        scope.launch {
-            runCatching { withContext(Dispatchers.IO) { Extractor.searchNext(q, page) } }
-                .onSuccess { applyPage(it, append = true) }
-                .onFailure { showError(it) }
-            setLoading(false)
-        }
+    private fun ensureFragments() {
+        val fm = supportFragmentManager
+        if (fm.findFragmentByTag(TAG_HOME) != null) return
+        fm.beginTransaction()
+            .add(R.id.fragmentContainer, HomeFragment(), TAG_HOME)
+            .add(R.id.fragmentContainer, AudioFragment(), TAG_AUDIO)
+            .add(R.id.fragmentContainer, FavouriteFragment(), TAG_FAV)
+            .add(R.id.fragmentContainer, SettingsFragment(), TAG_SETTINGS)
+            .commitNow()
     }
 
-    private fun applyPage(page: SearchPage, append: Boolean) {
-        nextPage = page.next
-        adapter.submit(page.items, append)
-    }
-
-    private fun setLoading(value: Boolean) {
-        loading = value
-        progress.visibility = if (value) ProgressBar.VISIBLE else ProgressBar.GONE
-    }
-
-    private fun showOptions(item: VideoItem) {
-        AlertDialog.Builder(this)
-            .setTitle(item.title)
-            .setItems(arrayOf(getString(R.string.play_video), getString(R.string.play_audio))) { _, which ->
-                openPlayer(item, audioOnly = which == 1)
+    private fun select(tag: String, force: Boolean = false) {
+        if (!force && current == tag) return
+        val fm = supportFragmentManager
+        val tx = fm.beginTransaction()
+        tabs.forEach { tab ->
+            val fragment: Fragment? = fm.findFragmentByTag(tab.tag)
+            if (fragment != null) {
+                if (tab.tag == tag) tx.show(fragment) else tx.hide(fragment)
             }
-            .show()
+        }
+        tx.commitNowAllowingStateLoss()
+        current = tag
+        updateNav(tag)
     }
 
-    private fun openPlayer(item: VideoItem, audioOnly: Boolean) {
-        PlayerActivity.start(this, item, audioOnly)
-    }
-
-    private fun showError(t: Throwable) {
-        Toast.makeText(this, t.message ?: getString(R.string.error_generic), Toast.LENGTH_LONG).show()
-    }
-
-    private fun hideKeyboard() {
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-        imm.hideSoftInputFromWindow(searchInput.windowToken, 0)
+    private fun updateNav(tag: String) {
+        val selected = ContextCompat.getColor(this, R.color.red)
+        val unselected = ContextCompat.getColor(this, R.color.text_dim)
+        tabs.forEach { tab ->
+            val isSelected = tab.tag == tag
+            val color = if (isSelected) selected else unselected
+            findViewById<ImageView>(tab.iconId).setColorFilter(color)
+            findViewById<TextView>(tab.textId).setTextColor(color)
+        }
     }
 
     private fun requestNotificationPermission() {
@@ -147,8 +103,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
+    private data class Tab(val tag: String, val containerId: Int, val iconId: Int, val textId: Int)
+
+    private companion object {
+        const val TAG_HOME = "home"
+        const val TAG_AUDIO = "audio"
+        const val TAG_FAV = "fav"
+        const val TAG_SETTINGS = "settings"
+        const val KEY_TAB = "selected_tab"
     }
 }

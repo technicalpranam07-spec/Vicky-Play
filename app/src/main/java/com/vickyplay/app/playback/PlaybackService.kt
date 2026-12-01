@@ -7,9 +7,13 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -17,9 +21,12 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.vickyplay.app.api.obj.Streams
+import com.vickyplay.app.audio.DjEngine
 import com.vickyplay.app.extractor.Extractor
+import com.vickyplay.app.extractor.VideoItem
 import com.vickyplay.app.player.SabrMediaSource
 import com.vickyplay.app.player.manifest.SabrManifest
+import com.vickyplay.app.ui.AudioPlayerActivity
 import com.vickyplay.app.ui.PlayerActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +36,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+data class NowPlaying(
+    val id: String,
+    val title: String,
+    val uploader: String,
+    val thumbnail: String?,
+    val audioOnly: Boolean,
+    val index: Int,
+    val total: Int,
+)
+
 @UnstableApi
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
@@ -36,6 +53,10 @@ class PlaybackService : MediaSessionService() {
 
     lateinit var player: ExoPlayer
         private set
+
+    private val queue = mutableListOf<VideoItem>()
+    private var queueIndex = -1
+    private var loadToken = 0
 
     private var currentId: String? = null
     private var currentTitle: String? = null
@@ -45,7 +66,19 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        player = ExoPlayer.Builder(this)
+        val audioSink = DefaultAudioSink.Builder(this)
+            .setAudioProcessors(arrayOf<AudioProcessor>(DjEngine.processor))
+            .setEnableFloatOutput(false)
+            .build()
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ) = audioSink
+        }
+
+        player = ExoPlayer.Builder(this, renderersFactory)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -56,6 +89,18 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+
+        player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                DjEngine.onAudioSessionIdChanged(audioSessionId)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) {
+                    next()
+                }
+            }
+        })
 
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(openPlayerIntent())
@@ -69,51 +114,138 @@ class PlaybackService : MediaSessionService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (intent?.action == ACTION_PLAY) {
-            val id = intent.getStringExtra(EXTRA_ID) ?: return START_NOT_STICKY
-            val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
-            val uploader = intent.getStringExtra(EXTRA_UPLOADER).orEmpty()
-            val thumbnail = intent.getStringExtra(EXTRA_THUMBNAIL)
-            val audioOnly = intent.getBooleanExtra(EXTRA_AUDIO_ONLY, false)
-            play(id, title, uploader, thumbnail, audioOnly)
+        when (intent?.action) {
+            ACTION_PLAY -> {
+                val id = intent.getStringExtra(EXTRA_ID) ?: return START_NOT_STICKY
+                play(
+                    id = id,
+                    title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
+                    uploader = intent.getStringExtra(EXTRA_UPLOADER).orEmpty(),
+                    thumbnail = intent.getStringExtra(EXTRA_THUMBNAIL),
+                    audioOnly = intent.getBooleanExtra(EXTRA_AUDIO_ONLY, false),
+                )
+            }
+
+            ACTION_PLAY_QUEUE -> {
+                @Suppress("DEPRECATION")
+                val items = intent.getSerializableExtra(EXTRA_QUEUE) as? ArrayList<VideoItem>
+                if (!items.isNullOrEmpty()) {
+                    playQueue(
+                        items = items,
+                        index = intent.getIntExtra(EXTRA_INDEX, 0),
+                        audioOnly = intent.getBooleanExtra(EXTRA_AUDIO_ONLY, false),
+                    )
+                }
+            }
         }
         return START_NOT_STICKY
     }
 
     private fun play(id: String, title: String, uploader: String, thumbnail: String?, audioOnly: Boolean) {
-        currentId = id
-        currentTitle = title
-        currentUploader = uploader
-        currentThumbnail = thumbnail
+        queue.clear()
+        queue.add(VideoItem(id, title, uploader, thumbnail, 0))
+        queueIndex = 0
         currentAudioOnly = audioOnly
-        mediaSession?.setSessionActivity(openPlayerIntent(id, title, uploader, thumbnail, audioOnly))
+        playCurrent()
+    }
+
+    fun playQueue(items: List<VideoItem>, index: Int, audioOnly: Boolean) {
+        if (items.isEmpty()) return
+        queue.clear()
+        queue.addAll(items)
+        queueIndex = index.coerceIn(0, queue.lastIndex)
+        currentAudioOnly = audioOnly
+        playCurrent()
+    }
+
+    private fun playCurrent() {
+        val item = queue.getOrNull(queueIndex) ?: return
+        val token = ++loadToken
+
+        currentId = item.id
+        currentTitle = item.title
+        currentUploader = item.uploader
+        currentThumbnail = item.thumbnail
         errorFlow.value = null
+        mediaSession?.setSessionActivity(
+            openPlayerIntent(item.id, item.title, item.uploader, item.thumbnail, currentAudioOnly),
+        )
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly)
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, currentAudioOnly)
             .build()
+        nowPlayingFlow.value = NowPlaying(
+            id = item.id,
+            title = item.title,
+            uploader = item.uploader,
+            thumbnail = item.thumbnail,
+            audioOnly = currentAudioOnly,
+            index = queueIndex,
+            total = queue.size,
+        )
 
         scope.launch {
             try {
-                val streams = withContext(Dispatchers.IO) { Extractor.streams(id) }
-                val mediaItem = buildMediaItem(id, streams, title, uploader, thumbnail)
-                val source = withContext(Dispatchers.Default) { buildSource(id, streams, mediaItem) }
+                val streams = withContext(Dispatchers.IO) { Extractor.streams(item.id) }
+                if (token != loadToken) return@launch
+                val mediaItem = buildMediaItem(item.id, streams, item.title, item.uploader, item.thumbnail)
+                val source = withContext(Dispatchers.Default) {
+                    buildSource(item.id, streams, mediaItem, currentAudioOnly)
+                }
+                if (token != loadToken) return@launch
                 player.setMediaSource(source)
                 player.prepare()
                 player.playWhenReady = true
             } catch (t: Throwable) {
-                errorFlow.value = t.message ?: t.javaClass.simpleName
+                if (token == loadToken) {
+                    errorFlow.value = t.message ?: t.javaClass.simpleName
+                }
             }
         }
     }
 
     fun retryWithMode(audioOnly: Boolean) {
-        val id = currentId ?: return
-        play(id, currentTitle.orEmpty(), currentUploader.orEmpty(), currentThumbnail, audioOnly)
+        currentAudioOnly = audioOnly
+        playCurrent()
     }
 
     fun toggleMode() {
         retryWithMode(!currentAudioOnly)
     }
+
+    fun next() {
+        if (queueIndex < queue.lastIndex) {
+            queueIndex += 1
+            playCurrent()
+        }
+    }
+
+    fun previous() {
+        if (queueIndex > 0) {
+            queueIndex -= 1
+            playCurrent()
+        } else if (::player.isInitialized) {
+            player.seekTo(0)
+        }
+    }
+
+    fun togglePlayPause() {
+        if (!::player.isInitialized) return
+        if (player.isPlaying) player.pause() else player.play()
+    }
+
+    fun pause() {
+        if (::player.isInitialized) player.pause()
+    }
+
+    fun seekTo(positionMs: Long) {
+        if (::player.isInitialized) player.seekTo(positionMs)
+    }
+
+    fun currentPosition(): Long = if (::player.isInitialized) player.currentPosition else 0L
+
+    fun duration(): Long = if (::player.isInitialized) player.duration.coerceAtLeast(0L) else 0L
+
+    fun isPlaying(): Boolean = ::player.isInitialized && player.isPlaying
 
     fun isAudioOnly() = currentAudioOnly
 
@@ -144,6 +276,7 @@ class PlaybackService : MediaSessionService() {
         id: String,
         streams: Streams,
         mediaItem: MediaItem,
+        audioOnly: Boolean,
     ): MediaSource {
         val sabrUrl = streams.serverAbrStreamingUrl
         val ustreamerConfig = streams.videoPlaybackUstreamerConfig
@@ -174,7 +307,7 @@ class PlaybackService : MediaSessionService() {
             .maxByOrNull { it.bitrate ?: 0 }
             ?.url
 
-        if (!videoUrl.isNullOrEmpty() && !audioUrl.isNullOrEmpty() && !currentAudioOnly) {
+        if (!videoUrl.isNullOrEmpty() && !audioUrl.isNullOrEmpty() && !audioOnly) {
             val videoSource = ProgressiveMediaSource.Factory(dataSourceFactory)
                 .createMediaSource(mediaItem.buildUpon().setUri(videoUrl).build())
             val audioSource = ProgressiveMediaSource.Factory(dataSourceFactory)
@@ -202,7 +335,8 @@ class PlaybackService : MediaSessionService() {
         thumbnail: String? = currentThumbnail,
         audioOnly: Boolean = currentAudioOnly,
     ): PendingIntent {
-        val intent = Intent(this, PlayerActivity::class.java)
+        val target = if (audioOnly) AudioPlayerActivity::class.java else PlayerActivity::class.java
+        val intent = Intent(this, target)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(PlayerActivity.EXTRA_ID, id)
             .putExtra(PlayerActivity.EXTRA_TITLE, title)
@@ -211,7 +345,7 @@ class PlaybackService : MediaSessionService() {
             .putExtra(PlayerActivity.EXTRA_AUDIO_ONLY, audioOnly)
         return PendingIntent.getActivity(
             this,
-            0,
+            if (audioOnly) 1 else 0,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -225,21 +359,26 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         scope.cancel()
+        DjEngine.detach()
         mediaSession?.release()
         mediaSession = null
         if (::player.isInitialized) player.release()
         instance = null
         playerFlow.value = null
+        nowPlayingFlow.value = null
         super.onDestroy()
     }
 
     companion object {
         const val ACTION_PLAY = "com.vickyplay.app.action.PLAY"
+        const val ACTION_PLAY_QUEUE = "com.vickyplay.app.action.PLAY_QUEUE"
         const val EXTRA_ID = "id"
         const val EXTRA_TITLE = "title"
         const val EXTRA_UPLOADER = "uploader"
         const val EXTRA_THUMBNAIL = "thumbnail"
         const val EXTRA_AUDIO_ONLY = "audio_only"
+        const val EXTRA_QUEUE = "queue"
+        const val EXTRA_INDEX = "index"
 
         @Volatile
         var instance: PlaybackService? = null
@@ -247,6 +386,7 @@ class PlaybackService : MediaSessionService() {
 
         val playerFlow = MutableStateFlow<ExoPlayer?>(null)
         val errorFlow = MutableStateFlow<String?>(null)
+        val nowPlayingFlow = MutableStateFlow<NowPlaying?>(null)
 
         fun play(
             context: Context,
@@ -267,6 +407,21 @@ class PlaybackService : MediaSessionService() {
                 .putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_UPLOADER, uploader)
                 .putExtra(EXTRA_THUMBNAIL, thumbnail)
+                .putExtra(EXTRA_AUDIO_ONLY, audioOnly)
+            context.startService(intent)
+        }
+
+        fun playQueue(context: Context, items: List<VideoItem>, index: Int, audioOnly: Boolean) {
+            if (items.isEmpty()) return
+            val instance = instance
+            if (instance != null) {
+                instance.playQueue(items, index, audioOnly)
+                return
+            }
+            val intent = Intent(context, PlaybackService::class.java)
+                .setAction(ACTION_PLAY_QUEUE)
+                .putExtra(EXTRA_QUEUE, ArrayList(items))
+                .putExtra(EXTRA_INDEX, index)
                 .putExtra(EXTRA_AUDIO_ONLY, audioOnly)
             context.startService(intent)
         }
