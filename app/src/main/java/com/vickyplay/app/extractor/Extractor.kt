@@ -1,0 +1,120 @@
+package com.vickyplay.app.extractor
+
+import com.vickyplay.app.api.YOUTUBE_FRONTEND_URL
+import com.vickyplay.app.api.obj.PipedStream
+import com.vickyplay.app.api.obj.Streams
+import com.vickyplay.app.api.poToken.PoTokenGenerator
+import com.vickyplay.app.util.NewPipeDownloaderImpl
+import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.VideoStream
+import org.schabi.newpipe.extractor.search.SearchInfo
+
+data class VideoItem(
+    val id: String,
+    val title: String,
+    val uploader: String,
+    val thumbnail: String?,
+    val duration: Long,
+)
+
+data class SearchPage(
+    val items: List<VideoItem>,
+    val next: Page?,
+)
+
+object Extractor {
+    val downloader = NewPipeDownloaderImpl()
+    val poTokenProvider = PoTokenGenerator()
+
+    private val service get() = ServiceList.YouTube
+
+    fun search(query: String): SearchPage {
+        val handler = service.searchQHFactory.fromQuery(query, listOf("videos"), null)
+        return SearchInfo.getInfo(service, handler).toPage()
+    }
+
+    fun searchNext(query: String, next: Page): SearchPage {
+        val handler = service.searchQHFactory.fromQuery(query, listOf("videos"), null)
+        return SearchInfo.getMoreItems(service, handler, next).toPage()
+    }
+
+    private fun SearchInfo.toPage() = SearchPage(
+        items = relatedItems.mapNotNull { item ->
+            val stream = item as? org.schabi.newpipe.extractor.stream.StreamInfoItem
+                ?: return@mapNotNull null
+            VideoItem(
+                id = stream.url.toVideoId(),
+                title = stream.name,
+                uploader = stream.uploaderName,
+                thumbnail = stream.thumbnails.maxByOrNull { it.height }?.url,
+                duration = stream.duration,
+            )
+        },
+        next = nextPage,
+    )
+
+    fun streams(videoId: String): Streams {
+        val resp = StreamInfo.getInfo("$YOUTUBE_FRONTEND_URL/watch?v=$videoId")
+        return Streams(
+            title = resp.name,
+            uploader = resp.uploaderName,
+            thumbnailUrl = resp.thumbnails.maxByOrNull { it.height }?.url.orEmpty(),
+            duration = resp.duration,
+            hls = resp.hlsUrl,
+            audioStreams = resp.audioStreams.map { it.toModel() },
+            videoStreams = resp.videoOnlyStreams.map { it.toModel() },
+            livestream = resp.isLive,
+            serverAbrStreamingUrl = resp.serverAbrStreamingUrl,
+            videoPlaybackUstreamerConfig = resp.ustreamerConfig,
+        )
+    }
+
+    private fun VideoStream.toModel() = PipedStream(
+        url = content,
+        format = format?.toString(),
+        quality = getResolution(),
+        mimeType = format?.mimeType,
+        codec = codec,
+        bitrate = bitrate,
+        width = width,
+        height = height,
+        fps = fps,
+        durationMs = itagItem?.approxDurationMs,
+        itag = itagItem?.id,
+        lastModified = itagItem?.lastModified,
+        isDrc = itagItem?.isDrc,
+        xtags = itagItem?.xtags,
+        videoOnly = true,
+    )
+
+    private fun AudioStream.toModel() = PipedStream(
+        url = content,
+        format = format?.toString(),
+        quality = "$averageBitrate bits",
+        mimeType = format?.mimeType,
+        codec = codec,
+        bitrate = bitrate,
+        durationMs = itagItem?.approxDurationMs,
+        audioTrackId = audioTrackId,
+        audioTrackType = audioTrackType?.name,
+        audioTrackLocale = audioLocale?.toLanguageTag(),
+        itag = itagItem?.id,
+        lastModified = itagItem?.lastModified,
+        isDrc = itagItem?.isDrc,
+        xtags = itagItem?.xtags,
+        videoOnly = false,
+    )
+}
+
+private fun String.toVideoId(): String = this
+    .removePrefix(YOUTUBE_FRONTEND_URL)
+    .removePrefix("https://youtube.com")
+    .removePrefix("https://youtu.be/")
+    .replace("/watch?v=", "")
+    .replace("/shorts/", "")
+    .substringBefore('&')
+    .substringBefore('?')
+    .trimEnd('/')

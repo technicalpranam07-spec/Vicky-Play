@@ -1,0 +1,20 @@
+package com.vickyplay.app
+
+import android.app.Application
+import com.vickyplay.app.extractor.Extractor
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.services.youtube.YoutubeStreamExtractor
+
+class VickyPlayApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        NewPipe.init(Extractor.downloader)
+        YoutubeStreamExtractor.setPoTokenProvider(Extractor.poTokenProvider)
+    }
+
+    companion object {
+        lateinit var instance: VickyPlayApp
+            private set
+    }
+}
