@@ -174,7 +174,7 @@ class PlaybackService : MediaSessionService() {
             .maxByOrNull { it.bitrate ?: 0 }
             ?.url
 
-        if (!videoUrl.isNullOrEmpty() && !audioUrl.isNullOrEmpty() && !audioOnly) {
+        if (!videoUrl.isNullOrEmpty() && !audioUrl.isNullOrEmpty() && !currentAudioOnly) {
             val videoSource = ProgressiveMediaSource.Factory(dataSourceFactory)
                 .createMediaSource(mediaItem.buildUpon().setUri(videoUrl).build())
             val audioSource = ProgressiveMediaSource.Factory(dataSourceFactory)
