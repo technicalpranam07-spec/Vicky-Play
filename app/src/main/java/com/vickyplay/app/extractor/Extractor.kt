@@ -1,5 +1,7 @@
 package com.vickyplay.app.extractor
 
+import android.util.Log
+import com.vickyplay.app.api.PipedApi
 import com.vickyplay.app.api.YOUTUBE_FRONTEND_URL
 import com.vickyplay.app.api.obj.PipedStream
 import com.vickyplay.app.api.obj.Streams
@@ -56,7 +58,27 @@ object Extractor {
         )
     }
 
+    private const val TAG = "Extractor"
+
     fun streams(videoId: String): Streams {
+        return try {
+            localStreams(videoId)
+        } catch (local: Throwable) {
+            Log.w(TAG, "Local extraction failed, trying Piped: ${local.message}")
+            try {
+                PipedApi.streams(videoId)
+            } catch (remote: Throwable) {
+                Log.w(TAG, "Piped fallback failed: ${remote.message}")
+                throw IllegalStateException(
+                    "Could not load this video. YouTube may be blocking this network, " +
+                        "please try a different network or a VPN.",
+                    local,
+                )
+            }
+        }
+    }
+
+    private fun localStreams(videoId: String): Streams {
         val resp = StreamInfo.getInfo("$YOUTUBE_FRONTEND_URL/watch?v=$videoId")
         return Streams(
             title = resp.name,

@@ -12,6 +12,8 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.vickyplay.app.api.obj.Streams
@@ -157,10 +159,37 @@ class PlaybackService : MediaSessionService() {
         }
 
         val hls = streams.hls
+        val dataSourceFactory = DefaultDataSource.Factory(this)
         if (!hls.isNullOrEmpty()) {
             val hlsItem = mediaItem.buildUpon().setUri(hls).build()
-            val dataSourceFactory = DefaultDataSource.Factory(this)
             return HlsMediaSource.Factory(dataSourceFactory).createMediaSource(hlsItem)
+        }
+
+        val videoUrl = streams.videoStreams
+            .filter { !it.url.isNullOrEmpty() }
+            .maxByOrNull { it.height ?: 0 }
+            ?.url
+        val audioUrl = streams.audioStreams
+            .filter { !it.url.isNullOrEmpty() }
+            .maxByOrNull { it.bitrate ?: 0 }
+            ?.url
+
+        if (!videoUrl.isNullOrEmpty() && !audioUrl.isNullOrEmpty() && !audioOnly) {
+            val videoSource = ProgressiveMediaSource.Factory(dataSourceFactory)
+                .createMediaSource(mediaItem.buildUpon().setUri(videoUrl).build())
+            val audioSource = ProgressiveMediaSource.Factory(dataSourceFactory)
+                .createMediaSource(mediaItem.buildUpon().setUri(audioUrl).build())
+            return MergingMediaSource(videoSource, audioSource)
+        }
+
+        if (!audioUrl.isNullOrEmpty()) {
+            return ProgressiveMediaSource.Factory(dataSourceFactory)
+                .createMediaSource(mediaItem.buildUpon().setUri(audioUrl).build())
+        }
+
+        if (!videoUrl.isNullOrEmpty()) {
+            return ProgressiveMediaSource.Factory(dataSourceFactory)
+                .createMediaSource(mediaItem.buildUpon().setUri(videoUrl).build())
         }
 
         throw IllegalStateException("No playable stream found for this video")
