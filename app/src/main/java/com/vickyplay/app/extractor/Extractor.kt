@@ -34,28 +34,27 @@ object Extractor {
 
     fun search(query: String): SearchPage {
         val handler = service.searchQHFactory.fromQuery(query, listOf("videos"), null)
-        return SearchInfo.getInfo(service, handler).toPage()
+        val info = SearchInfo.getInfo(service, handler)
+        return SearchPage(items = info.relatedItems.toItems(), next = info.nextPage)
     }
 
     fun searchNext(query: String, next: Page): SearchPage {
         val handler = service.searchQHFactory.fromQuery(query, listOf("videos"), null)
-        return SearchInfo.getMoreItems(service, handler, next).toPage()
+        val page = SearchInfo.getMoreItems(service, handler, next)
+        return SearchPage(items = page.items.toItems(), next = page.nextPage)
     }
 
-    private fun SearchInfo.toPage() = SearchPage(
-        items = relatedItems.mapNotNull { item ->
-            val stream = item as? org.schabi.newpipe.extractor.stream.StreamInfoItem
-                ?: return@mapNotNull null
-            VideoItem(
-                id = stream.url.toVideoId(),
-                title = stream.name,
-                uploader = stream.uploaderName,
-                thumbnail = stream.thumbnails.maxByOrNull { it.height }?.url,
-                duration = stream.duration,
-            )
-        },
-        next = nextPage,
-    )
+    private fun List<org.schabi.newpipe.extractor.InfoItem>.toItems() = mapNotNull { item ->
+        val stream = item as? org.schabi.newpipe.extractor.stream.StreamInfoItem
+            ?: return@mapNotNull null
+        VideoItem(
+            id = stream.url.toVideoId(),
+            title = stream.name,
+            uploader = stream.uploaderName,
+            thumbnail = stream.thumbnails.maxByOrNull { it.height }?.url,
+            duration = stream.duration,
+        )
+    }
 
     fun streams(videoId: String): Streams {
         val resp = StreamInfo.getInfo("$YOUTUBE_FRONTEND_URL/watch?v=$videoId")
