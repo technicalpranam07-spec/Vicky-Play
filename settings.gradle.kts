@@ -12,7 +12,10 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven("https://jitpack.io") {
-            content { includeGroup("com.github.libre-tube") }
+            content {
+                includeGroup("com.github.libre-tube")
+                includeGroup("com.github.TeamNewPipe")
+            }
         }
     }
 }
