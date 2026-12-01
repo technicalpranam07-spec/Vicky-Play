@@ -9,6 +9,7 @@ import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream
 import org.schabi.newpipe.extractor.search.SearchInfo
 
@@ -66,7 +67,8 @@ object Extractor {
             hls = resp.hlsUrl,
             audioStreams = resp.audioStreams.map { it.toModel() },
             videoStreams = resp.videoOnlyStreams.map { it.toModel() },
-            livestream = resp.isLive,
+            livestream = resp.streamType == StreamType.LIVE_STREAM ||
+                resp.streamType == StreamType.AUDIO_LIVE_STREAM,
             serverAbrStreamingUrl = resp.serverAbrStreamingUrl,
             videoPlaybackUstreamerConfig = resp.ustreamerConfig,
         )

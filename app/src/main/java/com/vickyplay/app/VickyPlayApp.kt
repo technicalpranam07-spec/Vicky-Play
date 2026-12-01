@@ -3,7 +3,7 @@ package com.vickyplay.app
 import android.app.Application
 import com.vickyplay.app.extractor.Extractor
 import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.services.youtube.YoutubeStreamExtractor
+import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor
 
 class VickyPlayApp : Application() {
     override fun onCreate() {
