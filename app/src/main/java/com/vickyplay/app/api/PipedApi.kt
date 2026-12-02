@@ -152,10 +152,19 @@ object PipedApi {
                     codec = item.optString("codec").takeIf { it.isNotBlank() },
                     videoOnly = item.optBoolean("videoOnly", videoOnly),
                     bitrate = item.optInt("bitrate").takeIf { it > 0 },
+                    initStart = item.optInt("initStart").takeIf { it >= 0 },
+                    initEnd = item.optInt("initEnd").takeIf { it >= 0 },
+                    indexStart = item.optInt("indexStart").takeIf { it >= 0 },
+                    indexEnd = item.optInt("indexEnd").takeIf { it > 0 },
+                    contentLength = item.optLong("contentLength", -1L),
                     width = item.optInt("width").takeIf { it > 0 },
                     height = item.optInt("height").takeIf { it > 0 },
                     fps = item.optInt("fps").takeIf { it > 0 },
+                    audioTrackId = item.optString("audioTrackId").takeIf { it.isNotBlank() },
+                    audioTrackType = item.optString("audioTrackType").takeIf { it.isNotBlank() },
+                    audioTrackLocale = item.optString("audioTrackLocale").takeIf { it.isNotBlank() },
                     itag = item.optInt("itag").takeIf { it > 0 },
+                    xtags = item.optString("xtags").takeIf { it.isNotBlank() },
                 )
             )
         }

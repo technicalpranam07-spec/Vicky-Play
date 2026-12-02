@@ -3,10 +3,12 @@ package com.vickyplay.app.playback
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.util.Base64
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -14,6 +16,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -24,6 +27,8 @@ import com.vickyplay.app.api.obj.Streams
 import com.vickyplay.app.audio.DjEngine
 import com.vickyplay.app.extractor.Extractor
 import com.vickyplay.app.extractor.VideoItem
+import com.vickyplay.app.helpers.DashHelper
+import com.vickyplay.app.helpers.DisplayHelper
 import com.vickyplay.app.player.SabrMediaSource
 import com.vickyplay.app.player.manifest.SabrManifest
 import com.vickyplay.app.ui.AudioPlayerActivity
@@ -108,7 +113,7 @@ class PlaybackService : MediaSessionService() {
                     fallbackStage = 1
                     runCatching {
                         val mediaItem = buildMediaItem(item.id, streams, item.title, item.uploader, item.thumbnail)
-                        player.setMediaSource(buildProgressiveSource(streams, mediaItem, false))
+                        player.setMediaSource(buildWithoutSabr(streams, mediaItem, false))
                         player.prepare()
                         player.playWhenReady = true
                     }.onSuccess {
@@ -338,7 +343,7 @@ class PlaybackService : MediaSessionService() {
         val ustreamerConfig = streams.videoPlaybackUstreamerConfig
         val hasSabr = sabrUrl != null && ustreamerConfig != null && !streams.isLive
 
-        if (hasSabr && streams.audioStreams.isNotEmpty() && streams.videoStreams.isNotEmpty()) {
+        if (hasSabr) {
             val manifest = SabrManifest(id, streams)
             val sabrItem = mediaItem.buildUpon()
                 .setUri(sabrUrl)
@@ -347,7 +352,73 @@ class PlaybackService : MediaSessionService() {
             return SabrMediaSource.Factory(manifest).createMediaSource(sabrItem)
         }
 
+        return buildWithoutSabr(streams, mediaItem, audioOnly)
+    }
+
+    private fun buildWithoutSabr(
+        streams: Streams,
+        mediaItem: MediaItem,
+        audioOnly: Boolean,
+    ): MediaSource {
+        // DASH generated from the separated audio/video streams. This is the
+        // main path in LibreTube and is what actually plays when SABR is
+        // unavailable and the progressive URLs are blocked.
+        buildDashSource(streams, mediaItem, audioOnly)?.let { return it }
+
+        // HLS is the last adaptive fallback before progressive playback.
+        if (!audioOnly && !streams.hls.isNullOrEmpty()) {
+            val hlsItem = mediaItem.buildUpon()
+                .setUri(streams.hls)
+                .setMimeType(MimeTypes.APPLICATION_M3U8)
+                .build()
+            return HlsMediaSource.Factory(DefaultDataSource.Factory(this))
+                .createMediaSource(hlsItem)
+        }
+
         return buildProgressiveSource(streams, mediaItem, audioOnly)
+    }
+
+    private fun buildDashSource(
+        streams: Streams,
+        mediaItem: MediaItem,
+        audioOnly: Boolean,
+    ): MediaSource? {
+        if (audioOnly) return null
+
+        if (streams.isLive) {
+            val liveDash = streams.dash
+            if (liveDash.isNullOrBlank()) return null
+            val dashItem = mediaItem.buildUpon()
+                .setUri(liveDash)
+                .setMimeType(MimeTypes.APPLICATION_MPD)
+                .build()
+            return DashMediaSource.Factory(DefaultDataSource.Factory(this))
+                .createMediaSource(dashItem)
+        }
+
+        if (!DashHelper.canBuild(streams)) return null
+
+        val dashUri = runCatching {
+            val manifest = DashHelper.createManifest(
+                streams,
+                DisplayHelper.supportsHdr(this),
+            )
+            if (manifest.isEmpty()) return@runCatching null
+            val encoded = Base64.encodeToString(
+                manifest.toByteArray(Charsets.UTF_8),
+                Base64.NO_WRAP,
+            )
+            "data:application/dash+xml;charset=utf-8;base64,$encoded"
+        }.getOrNull()
+
+        if (dashUri.isNullOrEmpty()) return null
+
+        val dashItem = mediaItem.buildUpon()
+            .setUri(dashUri)
+            .setMimeType(MimeTypes.APPLICATION_MPD)
+            .build()
+        return DashMediaSource.Factory(DefaultDataSource.Factory(this))
+            .createMediaSource(dashItem)
     }
 
     private fun buildProgressiveSource(
@@ -355,12 +426,7 @@ class PlaybackService : MediaSessionService() {
         mediaItem: MediaItem,
         audioOnly: Boolean,
     ): MediaSource {
-        val hls = streams.hls
         val dataSourceFactory = DefaultDataSource.Factory(this)
-        if (!audioOnly && !hls.isNullOrEmpty()) {
-            val hlsItem = mediaItem.buildUpon().setUri(hls).build()
-            return HlsMediaSource.Factory(dataSourceFactory).createMediaSource(hlsItem)
-        }
 
         val audioUrl = streams.audioStreams
             .filter { !it.url.isNullOrEmpty() }

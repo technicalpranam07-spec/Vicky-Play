@@ -116,19 +116,46 @@ object InvidiousApi {
         url: String,
         mime: String,
         videoOnly: Boolean,
-    ) = PipedStream(
-        url = url,
-        format = item.optString("container").takeIf { it.isNotBlank() },
-        quality = item.optString("qualityLabel").takeIf { it.isNotBlank() },
-        mimeType = mime.takeIf { it.isNotBlank() },
-        codec = item.optString("encoding").takeIf { it.isNotBlank() },
-        videoOnly = videoOnly,
-        bitrate = item.optString("bitrate").toIntOrNull()?.takeIf { it > 0 },
-        width = item.optInt("width").takeIf { it > 0 },
-        height = item.optInt("height").takeIf { it > 0 },
-        fps = item.optInt("fps").takeIf { it > 0 },
-        itag = item.optString("itag").toIntOrNull()?.takeIf { it > 0 },
-    )
+    ): PipedStream {
+        val init = range(item, "initStart", "initEnd", "init")
+        val index = range(item, "indexStart", "indexEnd", "index")
+        return PipedStream(
+            url = url,
+            format = item.optString("container").takeIf { it.isNotBlank() },
+            quality = item.optString("qualityLabel").takeIf { it.isNotBlank() },
+            mimeType = mime.takeIf { it.isNotBlank() },
+            codec = item.optString("encoding").takeIf { it.isNotBlank() },
+            videoOnly = videoOnly,
+            bitrate = item.optString("bitrate").toIntOrNull()?.takeIf { it > 0 },
+            initStart = init?.first,
+            initEnd = init?.second,
+            indexStart = index?.first,
+            indexEnd = index?.second,
+            contentLength = item.optLong("contentLength", item.optLong("clen", -1L)),
+            width = item.optInt("width").takeIf { it > 0 },
+            height = item.optInt("height").takeIf { it > 0 },
+            fps = item.optInt("fps").takeIf { it > 0 },
+            itag = item.optString("itag").toIntOrNull()?.takeIf { it > 0 },
+        )
+    }
+
+    private fun range(
+        item: JSONObject,
+        startKey: String,
+        endKey: String,
+        rangeKey: String,
+    ): Pair<Int, Int>? {
+        val start = item.optInt(startKey, -1)
+        val end = item.optInt(endKey, -1)
+        if (start >= 0 && end >= start) return start to end
+
+        val parts = item.optString(rangeKey).split('-', limit = 2)
+        if (parts.size != 2) return null
+        val rangeStart = parts[0].trim().toIntOrNull() ?: return null
+        val rangeEnd = parts[1].trim().toIntOrNull() ?: return null
+        if (rangeStart < 0 || rangeEnd < rangeStart) return null
+        return rangeStart to rangeEnd
+    }
 
     private fun parseRelated(array: JSONArray?, currentId: String): List<RelatedVideo> {
         if (array == null) return emptyList()

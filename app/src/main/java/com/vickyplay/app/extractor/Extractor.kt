@@ -226,7 +226,8 @@ object Extractor {
     }
 
     private fun Streams.hasPlayableStreams(): Boolean =
-        !hls.isNullOrEmpty() ||
+        !serverAbrStreamingUrl.isNullOrEmpty() ||
+            !hls.isNullOrEmpty() ||
             audioStreams.any { !it.url.isNullOrEmpty() } ||
             videoStreams.any { !it.url.isNullOrEmpty() }
 
@@ -238,6 +239,7 @@ object Extractor {
             thumbnailUrl = resp.thumbnails.maxByOrNull { it.height }?.url.orEmpty(),
             duration = resp.duration,
             hls = resp.hlsUrl,
+            dash = resp.dashMpdUrl,
             audioStreams = resp.audioStreams.map { it.toModel() },
             videoStreams = resp.videoOnlyStreams.map { it.toModel() },
             livestream = resp.streamType == StreamType.LIVE_STREAM ||
@@ -254,6 +256,11 @@ object Extractor {
         mimeType = format?.mimeType,
         codec = codec,
         bitrate = bitrate,
+        initStart = initStart,
+        initEnd = initEnd,
+        indexStart = indexStart,
+        indexEnd = indexEnd,
+        contentLength = itagItem?.contentLength ?: -1,
         width = width,
         height = height,
         fps = fps,
@@ -272,6 +279,11 @@ object Extractor {
         mimeType = format?.mimeType,
         codec = codec,
         bitrate = bitrate,
+        initStart = initStart,
+        initEnd = initEnd,
+        indexStart = indexStart,
+        indexEnd = indexEnd,
+        contentLength = itagItem?.contentLength ?: -1,
         durationMs = itagItem?.approxDurationMs,
         audioTrackId = audioTrackId,
         audioTrackType = audioTrackType?.name,

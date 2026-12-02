@@ -6,6 +6,7 @@ data class Streams(
     val thumbnailUrl: String,
     val duration: Long,
     val hls: String? = null,
+    val dash: String? = null,
     val audioStreams: List<PipedStream> = emptyList(),
     val videoStreams: List<PipedStream> = emptyList(),
     val livestream: Boolean = false,
