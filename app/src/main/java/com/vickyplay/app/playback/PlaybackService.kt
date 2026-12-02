@@ -63,6 +63,8 @@ class PlaybackService : MediaSessionService() {
     private var currentUploader: String? = null
     private var currentThumbnail: String? = null
     private var currentAudioOnly = false
+    private var currentStreams: Streams? = null
+    private var sabrFallbackAttempted = false
 
     override fun onCreate() {
         super.onCreate()
@@ -93,6 +95,28 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 DjEngine.onAudioSessionIdChanged(audioSessionId)
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                val streams = currentStreams
+                if (!currentAudioOnly && !sabrFallbackAttempted && streams != null && hasProgressiveStreams(streams)) {
+                    sabrFallbackAttempted = true
+                    runCatching {
+                        player.setMediaSource(
+                            buildProgressiveSource(
+                                streams,
+                                player.currentMediaItem ?: return@runCatching,
+                                false,
+                            ),
+                        )
+                        player.prepare()
+                        player.playWhenReady = true
+                    }.onFailure { failure ->
+                        errorFlow.value = failure.message ?: error.message
+                    }
+                } else {
+                    errorFlow.value = error.message ?: error.errorCodeName
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -187,6 +211,8 @@ class PlaybackService : MediaSessionService() {
             try {
                 val streams = withContext(Dispatchers.IO) { Extractor.streams(item.id) }
                 if (token != loadToken) return@launch
+                currentStreams = streams
+                sabrFallbackAttempted = false
                 val mediaItem = buildMediaItem(item.id, streams, item.title, item.uploader, item.thumbnail)
                 val source = withContext(Dispatchers.Default) {
                     buildSource(item.id, streams, mediaItem, currentAudioOnly)
@@ -282,7 +308,7 @@ class PlaybackService : MediaSessionService() {
         val ustreamerConfig = streams.videoPlaybackUstreamerConfig
         val hasSabr = sabrUrl != null && ustreamerConfig != null && !streams.isLive
 
-        if (hasSabr && streams.audioStreams.isNotEmpty()) {
+        if (hasSabr && streams.audioStreams.isNotEmpty() && streams.videoStreams.isNotEmpty()) {
             val manifest = SabrManifest(id, streams)
             val sabrItem = mediaItem.buildUpon()
                 .setUri(sabrUrl)
@@ -291,9 +317,21 @@ class PlaybackService : MediaSessionService() {
             return SabrMediaSource.Factory(manifest).createMediaSource(sabrItem)
         }
 
+        return buildProgressiveSource(streams, mediaItem, audioOnly)
+    }
+
+    private fun hasProgressiveStreams(streams: Streams): Boolean =
+        streams.audioStreams.any { !it.url.isNullOrEmpty() } &&
+            streams.videoStreams.any { !it.url.isNullOrEmpty() }
+
+    private fun buildProgressiveSource(
+        streams: Streams,
+        mediaItem: MediaItem,
+        audioOnly: Boolean,
+    ): MediaSource {
         val hls = streams.hls
         val dataSourceFactory = DefaultDataSource.Factory(this)
-        if (!hls.isNullOrEmpty()) {
+        if (!audioOnly && !hls.isNullOrEmpty()) {
             val hlsItem = mediaItem.buildUpon().setUri(hls).build()
             return HlsMediaSource.Factory(dataSourceFactory).createMediaSource(hlsItem)
         }
@@ -307,7 +345,7 @@ class PlaybackService : MediaSessionService() {
             .maxByOrNull { it.bitrate ?: 0 }
             ?.url
 
-        if (!videoUrl.isNullOrEmpty() && !audioUrl.isNullOrEmpty() && !audioOnly) {
+        if (!audioOnly && !videoUrl.isNullOrEmpty() && !audioUrl.isNullOrEmpty()) {
             val videoSource = ProgressiveMediaSource.Factory(dataSourceFactory)
                 .createMediaSource(mediaItem.buildUpon().setUri(videoUrl).build())
             val audioSource = ProgressiveMediaSource.Factory(dataSourceFactory)
