@@ -226,14 +226,16 @@ class PlayerActivity : AppCompatActivity() {
         if (!service.isPlaying()) return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
-        return runCatching {
+        return try {
             setPictureInPictureParams(
                 PictureInPictureParams.Builder()
                     .setAspectRatio(Rational(16, 9))
                     .build(),
             )
             enterPictureInPictureMode()
-        }.getOrDefault(false)
+        } catch (t: Throwable) {
+            false
+        }
     }
 
     override fun onUserLeaveHint() {

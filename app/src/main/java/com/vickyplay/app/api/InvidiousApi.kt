@@ -68,7 +68,7 @@ object InvidiousApi {
             streams = Streams(
                 title = json.optString("title"),
                 uploader = json.optString("author"),
-                thumbnailUrl = thumbnail(json.optJSONArray("videoThumbnails")),
+                thumbnailUrl = thumbnail(json.optJSONArray("videoThumbnails")).orEmpty(),
                 duration = json.optLong("lengthSeconds"),
                 audioStreams = audio,
                 videoStreams = video,
