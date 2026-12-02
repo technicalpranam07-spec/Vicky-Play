@@ -122,6 +122,7 @@ object PipedApi {
                 thumbnailUrl = json.optString("thumbnailUrl"),
                 duration = json.optLong("duration"),
                 hls = hls,
+                dash = json.optString("dash").takeIf { it.startsWith("http") },
                 audioStreams = audio,
                 videoStreams = video,
                 livestream = json.optBoolean("livestream"),

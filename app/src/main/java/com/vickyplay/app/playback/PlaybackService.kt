@@ -107,13 +107,13 @@ class PlaybackService : MediaSessionService() {
                 val item = queue.getOrNull(queueIndex)
                 val streams = currentStreams
 
-                if (fallbackStage == 0 && !currentAudioOnly && currentSourceUsedSabr &&
+                if (fallbackStage == 0 && currentSourceUsedSabr &&
                     item != null && streams != null
                 ) {
                     fallbackStage = 1
                     runCatching {
                         val mediaItem = buildMediaItem(item.id, streams, item.title, item.uploader, item.thumbnail)
-                        player.setMediaSource(buildWithoutSabr(streams, mediaItem, false))
+                        player.setMediaSource(buildWithoutSabr(streams, mediaItem, currentAudioOnly))
                         player.prepare()
                         player.playWhenReady = true
                     }.onSuccess {
@@ -363,10 +363,12 @@ class PlaybackService : MediaSessionService() {
         // DASH generated from the separated audio/video streams. This is the
         // main path in LibreTube and is what actually plays when SABR is
         // unavailable and the progressive URLs are blocked.
-        buildDashSource(streams, mediaItem, audioOnly)?.let { return it }
+        buildDashSource(streams, mediaItem)?.let { return it }
 
         // HLS is the last adaptive fallback before progressive playback.
-        if (!audioOnly && !streams.hls.isNullOrEmpty()) {
+        // Audio-only playback uses the same adaptive sources as the video
+        // player and simply disables the video track in the track selector.
+        if (!streams.hls.isNullOrEmpty()) {
             val hlsItem = mediaItem.buildUpon()
                 .setUri(streams.hls)
                 .setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -381,10 +383,10 @@ class PlaybackService : MediaSessionService() {
     private fun buildDashSource(
         streams: Streams,
         mediaItem: MediaItem,
-        audioOnly: Boolean,
     ): MediaSource? {
-        if (audioOnly) return null
-
+        // Audio-only playback keeps using DASH and just disables the video
+        // track, exactly like LibreTube. This was the main reason audio mode
+        // fell back to blocked progressive URLs before.
         if (streams.isLive) {
             val liveDash = streams.dash
             if (liveDash.isNullOrBlank()) return null

@@ -228,6 +228,7 @@ object Extractor {
     private fun Streams.hasPlayableStreams(): Boolean =
         !serverAbrStreamingUrl.isNullOrEmpty() ||
             !hls.isNullOrEmpty() ||
+            !dash.isNullOrEmpty() ||
             audioStreams.any { !it.url.isNullOrEmpty() } ||
             videoStreams.any { !it.url.isNullOrEmpty() }
 
