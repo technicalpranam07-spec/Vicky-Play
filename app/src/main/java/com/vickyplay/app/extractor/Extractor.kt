@@ -154,12 +154,12 @@ object Extractor {
         runCatching { PipedApi.related(videoId) }
             .getOrNull()
             ?.takeIf { it.isNotEmpty() }
-            ?.let { related -> return related.toItems() }
+            ?.let { related -> return related.toRelatedItems() }
 
         runCatching { InvidiousApi.related(videoId) }
             .getOrNull()
             ?.takeIf { it.isNotEmpty() }
-            ?.let { related -> return related.toItems() }
+            ?.let { related -> return related.toRelatedItems() }
 
         return emptyList()
     }
@@ -169,7 +169,7 @@ object Extractor {
         return info.relatedItems.toItems().take(20)
     }
 
-    private fun List<RelatedVideo>.toItems() = map {
+    private fun List<RelatedVideo>.toRelatedItems() = map {
         VideoItem(
             id = it.id,
             title = it.title,
