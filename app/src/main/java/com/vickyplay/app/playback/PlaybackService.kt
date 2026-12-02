@@ -64,7 +64,8 @@ class PlaybackService : MediaSessionService() {
     private var currentThumbnail: String? = null
     private var currentAudioOnly = false
     private var currentStreams: Streams? = null
-    private var sabrFallbackAttempted = false
+    private var currentSourceUsedSabr = false
+    private var fallbackStage = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -98,25 +99,51 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                val item = queue.getOrNull(queueIndex)
                 val streams = currentStreams
-                if (!currentAudioOnly && !sabrFallbackAttempted && streams != null && hasProgressiveStreams(streams)) {
-                    sabrFallbackAttempted = true
+
+                if (fallbackStage == 0 && !currentAudioOnly && currentSourceUsedSabr &&
+                    item != null && streams != null
+                ) {
+                    fallbackStage = 1
                     runCatching {
-                        player.setMediaSource(
-                            buildProgressiveSource(
-                                streams,
-                                player.currentMediaItem ?: return@runCatching,
-                                false,
-                            ),
-                        )
+                        val mediaItem = buildMediaItem(item.id, streams, item.title, item.uploader, item.thumbnail)
+                        player.setMediaSource(buildProgressiveSource(streams, mediaItem, false))
                         player.prepare()
                         player.playWhenReady = true
-                    }.onFailure { failure ->
-                        errorFlow.value = failure.message ?: error.message
+                    }.onSuccess {
+                        return
+                    }.onFailure {
+                        errorFlow.value = it.message ?: error.message
                     }
-                } else {
-                    errorFlow.value = error.message ?: error.errorCodeName
                 }
+
+                if (fallbackStage <= 1 && item != null) {
+                    fallbackStage = 2
+                    val token = loadToken
+                    val audioOnly = currentAudioOnly
+                    scope.launch {
+                        try {
+                            val remote = withContext(Dispatchers.IO) { Extractor.remoteStreams(item.id) }
+                            if (token != loadToken) return@launch
+                            currentStreams = remote
+                            currentSourceUsedSabr = false
+                            val mediaItem = buildMediaItem(item.id, remote, item.title, item.uploader, item.thumbnail)
+                            val source = withContext(Dispatchers.Default) {
+                                buildSource(item.id, remote, mediaItem, audioOnly)
+                            }
+                            if (token != loadToken) return@launch
+                            player.setMediaSource(source)
+                            player.prepare()
+                            player.playWhenReady = true
+                        } catch (t: Throwable) {
+                            errorFlow.value = t.message ?: error.message
+                        }
+                    }
+                    return
+                }
+
+                errorFlow.value = error.message ?: error.errorCodeName
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -191,6 +218,7 @@ class PlaybackService : MediaSessionService() {
         currentUploader = item.uploader
         currentThumbnail = item.thumbnail
         errorFlow.value = null
+        fallbackStage = 0
         mediaSession?.setSessionActivity(
             openPlayerIntent(item.id, item.title, item.uploader, item.thumbnail, currentAudioOnly),
         )
@@ -212,7 +240,9 @@ class PlaybackService : MediaSessionService() {
                 val streams = withContext(Dispatchers.IO) { Extractor.streams(item.id) }
                 if (token != loadToken) return@launch
                 currentStreams = streams
-                sabrFallbackAttempted = false
+                currentSourceUsedSabr = streams.serverAbrStreamingUrl != null &&
+                    streams.videoPlaybackUstreamerConfig != null &&
+                    !streams.isLive
                 val mediaItem = buildMediaItem(item.id, streams, item.title, item.uploader, item.thumbnail)
                 val source = withContext(Dispatchers.Default) {
                     buildSource(item.id, streams, mediaItem, currentAudioOnly)
@@ -320,10 +350,6 @@ class PlaybackService : MediaSessionService() {
         return buildProgressiveSource(streams, mediaItem, audioOnly)
     }
 
-    private fun hasProgressiveStreams(streams: Streams): Boolean =
-        streams.audioStreams.any { !it.url.isNullOrEmpty() } &&
-            streams.videoStreams.any { !it.url.isNullOrEmpty() }
-
     private fun buildProgressiveSource(
         streams: Streams,
         mediaItem: MediaItem,
@@ -336,21 +362,31 @@ class PlaybackService : MediaSessionService() {
             return HlsMediaSource.Factory(dataSourceFactory).createMediaSource(hlsItem)
         }
 
-        val videoUrl = streams.videoStreams
-            .filter { !it.url.isNullOrEmpty() }
-            .maxByOrNull { it.height ?: 0 }
-            ?.url
         val audioUrl = streams.audioStreams
             .filter { !it.url.isNullOrEmpty() }
             .maxByOrNull { it.bitrate ?: 0 }
             ?.url
+        val separateVideoUrl = streams.videoStreams
+            .filter { it.videoOnly == true && !it.url.isNullOrEmpty() }
+            .maxByOrNull { it.height ?: 0 }
+            ?.url
+        val muxedUrl = streams.videoStreams
+            .filter { it.videoOnly != true && !it.url.isNullOrEmpty() }
+            .maxByOrNull { it.height ?: 0 }
+            ?.url
 
-        if (!audioOnly && !videoUrl.isNullOrEmpty() && !audioUrl.isNullOrEmpty()) {
-            val videoSource = ProgressiveMediaSource.Factory(dataSourceFactory)
-                .createMediaSource(mediaItem.buildUpon().setUri(videoUrl).build())
-            val audioSource = ProgressiveMediaSource.Factory(dataSourceFactory)
-                .createMediaSource(mediaItem.buildUpon().setUri(audioUrl).build())
-            return MergingMediaSource(videoSource, audioSource)
+        if (!audioOnly) {
+            if (!separateVideoUrl.isNullOrEmpty() && !audioUrl.isNullOrEmpty()) {
+                val videoSource = ProgressiveMediaSource.Factory(dataSourceFactory)
+                    .createMediaSource(mediaItem.buildUpon().setUri(separateVideoUrl).build())
+                val audioSource = ProgressiveMediaSource.Factory(dataSourceFactory)
+                    .createMediaSource(mediaItem.buildUpon().setUri(audioUrl).build())
+                return MergingMediaSource(videoSource, audioSource)
+            }
+            if (!muxedUrl.isNullOrEmpty()) {
+                return ProgressiveMediaSource.Factory(dataSourceFactory)
+                    .createMediaSource(mediaItem.buildUpon().setUri(muxedUrl).build())
+            }
         }
 
         if (!audioUrl.isNullOrEmpty()) {
@@ -358,9 +394,14 @@ class PlaybackService : MediaSessionService() {
                 .createMediaSource(mediaItem.buildUpon().setUri(audioUrl).build())
         }
 
-        if (!videoUrl.isNullOrEmpty()) {
+        if (!muxedUrl.isNullOrEmpty()) {
             return ProgressiveMediaSource.Factory(dataSourceFactory)
-                .createMediaSource(mediaItem.buildUpon().setUri(videoUrl).build())
+                .createMediaSource(mediaItem.buildUpon().setUri(muxedUrl).build())
+        }
+
+        if (!separateVideoUrl.isNullOrEmpty()) {
+            return ProgressiveMediaSource.Factory(dataSourceFactory)
+                .createMediaSource(mediaItem.buildUpon().setUri(separateVideoUrl).build())
         }
 
         throw IllegalStateException("No playable stream found for this video")

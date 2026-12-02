@@ -1,12 +1,19 @@
 package com.vickyplay.app.ui
 
+import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -42,6 +49,8 @@ class PlayerActivity : AppCompatActivity() {
     private var uploader: String = ""
     private var thumbnail: String? = null
     private var relatedJob: Job? = null
+    private var inPip = false
+    private var allowPipOnLeave = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,7 +82,12 @@ class PlayerActivity : AppCompatActivity() {
         relatedList.layoutManager = LinearLayoutManager(this)
         relatedList.adapter = relatedAdapter
 
-        findViewById<View>(R.id.back).setOnClickListener { finish() }
+        findViewById<View>(R.id.back).setOnClickListener { handleBack() }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                handleBack()
+            }
+        })
         heart.setOnClickListener { toggleFavourite() }
         modeButton.setOnClickListener { switchToAudio() }
 
@@ -190,6 +204,7 @@ class PlayerActivity : AppCompatActivity() {
         val id = videoId ?: return
         val svc = PlaybackService.instance
         val wasPlaying = svc?.isAudioOnly() == false
+        allowPipOnLeave = false
         if (svc != null) {
             svc.retryWithMode(true)
         } else {
@@ -199,6 +214,51 @@ class PlayerActivity : AppCompatActivity() {
             startActivity(Intent(this, AudioPlayerActivity::class.java))
         }
         finish()
+    }
+
+    private fun handleBack() {
+        if (enterPipIfPlaying()) return
+        finish()
+    }
+
+    private fun enterPipIfPlaying(): Boolean {
+        val service = PlaybackService.instance ?: return false
+        if (!service.isPlaying()) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
+        return runCatching {
+            setPictureInPictureParams(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build(),
+            )
+            enterPictureInPictureMode()
+        }.getOrDefault(false)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (allowPipOnLeave) enterPipIfPlaying()
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        applyPipUi(isInPictureInPictureMode)
+    }
+
+    private fun applyPipUi(pip: Boolean) {
+        inPip = pip
+        val container = findViewById<View>(R.id.videoContainer)
+        val content = findViewById<View>(R.id.content)
+        findViewById<View>(R.id.back).visibility = if (pip) View.GONE else View.VISIBLE
+        content.visibility = if (pip) View.GONE else View.VISIBLE
+        playerView.useController = !pip
+        val params = container.layoutParams
+        params.height = if (pip) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
+        container.layoutParams = params
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -223,7 +283,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        playerView.player = null
+        if (!inPip) playerView.player = null
         super.onStop()
     }
 

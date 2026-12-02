@@ -11,6 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.vickyplay.app.R
+import com.vickyplay.app.playback.PlaybackService
 
 class MainActivity : AppCompatActivity() {
 
@@ -42,6 +43,8 @@ class MainActivity : AppCompatActivity() {
             override fun handleOnBackPressed() {
                 if (current != TAG_HOME) {
                     select(TAG_HOME)
+                } else if (PlaybackService.instance?.isPlaying() == true) {
+                    moveTaskToBack(true)
                 } else {
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()

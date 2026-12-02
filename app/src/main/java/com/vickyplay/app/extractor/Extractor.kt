@@ -1,9 +1,11 @@
 package com.vickyplay.app.extractor
 
 import android.util.Log
+import com.vickyplay.app.api.InvidiousApi
 import com.vickyplay.app.api.PipedApi
 import com.vickyplay.app.api.YOUTUBE_FRONTEND_URL
 import com.vickyplay.app.api.obj.PipedStream
+import com.vickyplay.app.api.obj.RelatedVideo
 import com.vickyplay.app.api.obj.Streams
 import com.vickyplay.app.api.poToken.PoTokenGenerator
 import com.vickyplay.app.util.NewPipeDownloaderImpl
@@ -143,10 +145,39 @@ object Extractor {
         return SearchPage(items = page.items.toItems(), next = page.nextPage)
     }
 
-    fun related(videoId: String): List<VideoItem> {
+    suspend fun related(videoId: String): List<VideoItem> {
+        runCatching { localRelated(videoId) }
+            .getOrNull()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { return it }
+
+        runCatching { PipedApi.related(videoId) }
+            .getOrNull()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { related -> return related.toItems() }
+
+        runCatching { InvidiousApi.related(videoId) }
+            .getOrNull()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { related -> return related.toItems() }
+
+        return emptyList()
+    }
+
+    private fun localRelated(videoId: String): List<VideoItem> {
         val info = StreamInfo.getInfo("$YOUTUBE_FRONTEND_URL/watch?v=$videoId")
         return info.relatedItems.toItems().take(20)
     }
+
+    private fun List<RelatedVideo>.toItems() = map {
+        VideoItem(
+            id = it.id,
+            title = it.title,
+            uploader = it.uploader,
+            thumbnail = it.thumbnail,
+            duration = it.duration,
+        )
+    }.take(20)
 
     private fun List<org.schabi.newpipe.extractor.InfoItem>.toItems() = mapNotNull { item ->
         val stream = item as? org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -160,23 +191,44 @@ object Extractor {
         )
     }
 
-    fun streams(videoId: String): Streams {
-        return try {
+    suspend fun streams(videoId: String): Streams {
+        val local = try {
             localStreams(videoId)
-        } catch (local: Throwable) {
-            Log.w(TAG, "Local extraction failed, trying Piped: ${local.message}")
-            try {
-                PipedApi.streams(videoId)
-            } catch (remote: Throwable) {
-                Log.w(TAG, "Piped fallback failed: ${remote.message}")
-                throw IllegalStateException(
-                    "Could not load this video. YouTube may be blocking this network, " +
-                        "please try a different network or a VPN.",
-                    local,
-                )
-            }
+        } catch (localError: Throwable) {
+            Log.w(TAG, "Local extraction failed: ${localError.message}")
+            null
         }
+        if (local != null && local.hasPlayableStreams()) return local
+        return remoteStreams(videoId)
     }
+
+    /**
+     * Skips device-side YouTube extraction and asks the proxy services directly.
+     * Used when a locally resolved URL fails during playback.
+     */
+    suspend fun remoteStreams(videoId: String): Streams {
+        runCatching { PipedApi.streams(videoId) }
+            .onFailure { Log.w(TAG, "Piped fallback failed: ${it.message}") }
+            .getOrNull()
+            ?.takeIf { it.hasPlayableStreams() }
+            ?.let { return it }
+
+        runCatching { InvidiousApi.streams(videoId) }
+            .onFailure { Log.w(TAG, "Invidious fallback failed: ${it.message}") }
+            .getOrNull()
+            ?.takeIf { it.hasPlayableStreams() }
+            ?.let { return it }
+
+        throw IllegalStateException(
+            "Could not load this video. YouTube may be blocking this network. " +
+                "Try another video or a VPN.",
+        )
+    }
+
+    private fun Streams.hasPlayableStreams(): Boolean =
+        !hls.isNullOrEmpty() ||
+            audioStreams.any { !it.url.isNullOrEmpty() } ||
+            videoStreams.any { !it.url.isNullOrEmpty() }
 
     private fun localStreams(videoId: String): Streams {
         val resp = StreamInfo.getInfo("$YOUTUBE_FRONTEND_URL/watch?v=$videoId")
