@@ -151,11 +151,16 @@ class AudioFragment : Fragment(R.layout.fragment_audio) {
 
     override fun onStart() {
         super.onStart()
-        ThemeManager.setBackgroundActive(view, true)
+        ThemeManager.setBackgroundActive(view, !isHidden)
     }
 
     override fun onStop() {
         ThemeManager.setBackgroundActive(view, false)
         super.onStop()
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        ThemeManager.setBackgroundActive(view, !hidden)
     }
 }
