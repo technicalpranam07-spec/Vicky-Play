@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:background="?attr/vpBg"
     android:fillViewport="true">
 
     <LinearLayout
@@ -14,12 +15,12 @@
         android:paddingBottom="28dp">
 
         <FrameLayout
-            android:layout_width="100dp"
-            android:layout_height="100dp"
+            android:layout_width="104dp"
+            android:layout_height="104dp"
             android:layout_gravity="center_horizontal"
             android:background="@drawable/bg_circle_surface"
             android:clipToOutline="true"
-            android:elevation="2dp">
+            android:elevation="4dp">
 
             <ImageView
                 android:id="@+id/logo"
@@ -36,7 +37,7 @@
             android:layout_marginTop="16dp"
             android:gravity="center"
             android:text="@string/settings_profile_name"
-            android:textColor="@color/text"
+            android:textColor="?attr/vpText"
             android:textSize="22sp"
             android:textStyle="bold" />
 
@@ -46,7 +47,7 @@
             android:layout_marginTop="3dp"
             android:gravity="center"
             android:text="@string/settings_handle"
-            android:textColor="@color/red"
+            android:textColor="?attr/vpAccent"
             android:textSize="14sp" />
 
         <TextView
@@ -55,7 +56,7 @@
             android:layout_marginTop="4dp"
             android:gravity="center"
             android:text="@string/settings_tagline"
-            android:textColor="@color/text_dim"
+            android:textColor="?attr/vpTextDim"
             android:textSize="13sp" />
 
         <TextView
@@ -63,15 +64,18 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="30dp"
             android:text="@string/settings_appearance"
-            android:textColor="@color/text_dim"
+            android:textColor="?attr/vpTextDim"
             android:textSize="12sp"
             android:textStyle="bold" />
 
         <LinearLayout
+            android:id="@+id/themeVr"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:background="@drawable/bg_card"
+            android:background="@drawable/bg_theme_option"
+            android:clickable="true"
+            android:focusable="true"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:padding="16dp">
@@ -85,24 +89,118 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/settings_dark_mode"
-                    android:textColor="@color/text"
-                    android:textSize="16sp" />
+                    android:text="@string/settings_theme_vr"
+                    android:textColor="?attr/vpText"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
-                    android:text="@string/settings_dark_desc"
-                    android:textColor="@color/text_dim"
+                    android:text="@string/settings_theme_vr_desc"
+                    android:textColor="?attr/vpTextDim"
                     android:textSize="12sp" />
             </LinearLayout>
 
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/darkSwitch"
-                android:layout_width="wrap_content"
+            <ImageView
+                android:id="@+id/checkVr"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="12dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_check"
+                android:tint="?attr/vpAccent" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/themeDark"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_theme_option"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp" />
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_theme_dark"
+                    android:textColor="?attr/vpText"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="@string/settings_theme_dark_desc"
+                    android:textColor="?attr/vpTextDim"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/checkDark"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="12dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_check"
+                android:tint="?attr/vpAccent" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/themeLight"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_theme_option"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_theme_light"
+                    android:textColor="?attr/vpText"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="@string/settings_theme_light_desc"
+                    android:textColor="?attr/vpTextDim"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/checkLight"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="12dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_check"
+                android:tint="?attr/vpAccent" />
         </LinearLayout>
 
         <TextView
@@ -110,7 +208,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:text="@string/settings_about"
-            android:textColor="@color/text_dim"
+            android:textColor="?attr/vpTextDim"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -126,7 +224,7 @@
                 android:id="@+id/versionText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/text"
+                android:textColor="?attr/vpText"
                 android:textSize="14sp" />
 
             <TextView
@@ -134,7 +232,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="@string/settings_made_for"
-                android:textColor="@color/text_dim"
+                android:textColor="?attr/vpTextDim"
                 android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>

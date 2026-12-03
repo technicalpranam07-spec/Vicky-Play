@@ -192,14 +192,21 @@ object Extractor {
     }
 
     suspend fun streams(videoId: String): Streams {
-        val local = try {
-            localStreams(videoId)
-        } catch (localError: Throwable) {
-            Log.w(TAG, "Local extraction failed: ${localError.message}")
-            null
-        }
-        if (local != null && local.hasPlayableStreams()) return local
+        tryLocalStreams(videoId)?.let { return it }
+
+        runCatching { poTokenProvider.reset() }
+            .onFailure { Log.w(TAG, "poToken reset failed: ${it.message}") }
+
+        tryLocalStreams(videoId)?.let { return it }
+
         return remoteStreams(videoId)
+    }
+
+    private fun tryLocalStreams(videoId: String): Streams? = try {
+        localStreams(videoId).takeIf { it.hasPlayableStreams() }
+    } catch (localError: Throwable) {
+        Log.w(TAG, "Local extraction failed: ${localError.message}")
+        null
     }
 
     /**

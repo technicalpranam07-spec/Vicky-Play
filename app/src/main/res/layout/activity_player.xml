@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:background="?attr/vpBg"
     android:orientation="vertical">
 
     <FrameLayout
@@ -58,8 +59,8 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="16dp"
-                android:paddingEnd="8dp"
-                android:paddingTop="14dp">
+                android:paddingTop="14dp"
+                android:paddingEnd="8dp">
 
                 <TextView
                     android:id="@+id/playerTitle"
@@ -68,7 +69,7 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="2"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/vpText"
                     android:textSize="17sp"
                     android:textStyle="bold" />
 
@@ -91,7 +92,7 @@
                 android:paddingTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/text_dim"
+                android:textColor="?attr/vpTextDim"
                 android:textSize="13sp" />
 
             <TextView
@@ -104,7 +105,7 @@
                 android:paddingHorizontal="12dp"
                 android:paddingVertical="8dp"
                 android:text="@string/switch_to_audio"
-                android:textColor="@color/red"
+                android:textColor="?attr/vpAccent"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -112,7 +113,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginTop="12dp"
-                android:background="@color/divider" />
+                android:background="?attr/vpDivider" />
 
             <TextView
                 android:id="@+id/relatedLabel"
@@ -122,7 +123,7 @@
                 android:paddingTop="16dp"
                 android:paddingBottom="4dp"
                 android:text="@string/related_videos"
-                android:textColor="@color/text"
+                android:textColor="?attr/vpText"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 

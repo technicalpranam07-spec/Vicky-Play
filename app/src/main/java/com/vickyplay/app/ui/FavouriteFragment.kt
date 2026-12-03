@@ -16,6 +16,7 @@ import com.vickyplay.app.data.FavItem
 import com.vickyplay.app.data.FavouriteStore
 import com.vickyplay.app.extractor.VideoItem
 import com.vickyplay.app.playback.PlaybackService
+import com.vickyplay.app.ui.theme.ThemeManager
 import kotlinx.coroutines.launch
 
 class FavouriteFragment : Fragment(R.layout.fragment_favourite) {
@@ -26,6 +27,7 @@ class FavouriteFragment : Fragment(R.layout.fragment_favourite) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        ThemeManager.applyBackground(view)
         emptyText = view.findViewById(R.id.emptyText)
 
         adapter = FavouriteAdapter(::open, ::remove)
@@ -70,4 +72,14 @@ class FavouriteFragment : Fragment(R.layout.fragment_favourite) {
 
     private fun FavItem.toVideoItem() =
         VideoItem(id = id, title = title, uploader = uploader, thumbnail = thumbnail, duration = duration)
+
+    override fun onStart() {
+        super.onStart()
+        ThemeManager.setBackgroundActive(view, true)
+    }
+
+    override fun onStop() {
+        ThemeManager.setBackgroundActive(view, false)
+        super.onStop()
+    }
 }

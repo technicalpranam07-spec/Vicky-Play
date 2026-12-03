@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.vickyplay.app.R
 import com.vickyplay.app.playback.PlaybackService
+import com.vickyplay.app.ui.theme.ThemeManager
 
 class MainActivity : AppCompatActivity() {
 
@@ -25,6 +26,7 @@ class MainActivity : AppCompatActivity() {
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeManager.apply(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
@@ -87,12 +89,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateNav(tag: String) {
-        val selected = ContextCompat.getColor(this, R.color.red)
-        val unselected = ContextCompat.getColor(this, R.color.text_dim)
+        val selected = ThemeManager.accent(this)
+        val unselected = ThemeManager.color(this, R.attr.vpTextDim)
         tabs.forEach { tab ->
             val isSelected = tab.tag == tag
             val color = if (isSelected) selected else unselected
-            findViewById<ImageView>(tab.iconId).setColorFilter(color)
+            val icon = findViewById<ImageView>(tab.iconId)
+            icon.setColorFilter(color)
+            icon.animate()
+                .scaleX(if (isSelected) 1.12f else 1f)
+                .scaleY(if (isSelected) 1.12f else 1f)
+                .setDuration(180L)
+                .start()
             findViewById<TextView>(tab.textId).setTextColor(color)
         }
     }

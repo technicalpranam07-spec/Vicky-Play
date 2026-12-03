@@ -1,7 +1,10 @@
 package com.vickyplay.app.ui
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -20,6 +23,7 @@ import com.vickyplay.app.extractor.Extractor
 import com.vickyplay.app.extractor.HomeCursor
 import com.vickyplay.app.extractor.VideoItem
 import com.vickyplay.app.playback.PlaybackService
+import com.vickyplay.app.ui.theme.ThemeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,6 +44,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        ThemeManager.applyBackground(view)
         list = view.findViewById(R.id.list)
         progress = view.findViewById(R.id.progress)
         emptyText = view.findViewById(R.id.emptyText)
@@ -63,7 +68,25 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             }
         }
 
-        view.findViewById<View>(R.id.brandTitle).setOnLongClickListener { brand ->
+        val brandTitle = view.findViewById<TextView>(R.id.brandTitle)
+        if (ThemeManager.isVr(requireContext())) {
+            val label = SpannableString(getString(R.string.brand))
+            val split = label.indexOf(" ")
+            label.setSpan(
+                ForegroundColorSpan(Color.parseColor("#E9E9F4")),
+                0,
+                split.coerceAtLeast(0),
+                SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+            label.setSpan(
+                ForegroundColorSpan(ThemeManager.accent(requireContext())),
+                (split + 1).coerceAtMost(label.length),
+                label.length,
+                SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+            brandTitle.text = label
+        }
+        brandTitle.setOnLongClickListener { brand ->
             brand.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             startActivity(Intent(requireContext(), DjModeActivity::class.java))
             true
@@ -183,5 +206,15 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         input.clearFocus()
         val imm = requireContext().getSystemService(InputMethodManager::class.java)
         imm?.hideSoftInputFromWindow(input.windowToken, 0)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ThemeManager.setBackgroundActive(view, true)
+    }
+
+    override fun onStop() {
+        ThemeManager.setBackgroundActive(view, false)
+        super.onStop()
     }
 }

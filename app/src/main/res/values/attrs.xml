@@ -3,4 +3,19 @@
     <declare-styleable name="AspectFrameLayout">
         <attr name="aspectRatio" format="float" />
     </declare-styleable>
+
+    <attr name="vpBg" format="color" />
+    <attr name="vpSurface" format="color" />
+    <attr name="vpCard" format="color" />
+    <attr name="vpNavBg" format="color" />
+    <attr name="vpDivider" format="color" />
+    <attr name="vpText" format="color" />
+    <attr name="vpTextDim" format="color" />
+    <attr name="vpAccent" format="color" />
+    <attr name="vpAccent2" format="color" />
+    <attr name="vpBorder" format="color" />
+    <attr name="vpIsVr" format="boolean" />
+
+    <item name="vp_neon_card" type="id" />
+    <item name="vp_neon_bg" type="id" />
 </resources>

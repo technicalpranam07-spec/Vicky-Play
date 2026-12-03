@@ -17,6 +17,7 @@ import com.vickyplay.app.data.FavItem
 import com.vickyplay.app.data.FavouriteStore
 import com.vickyplay.app.playback.NowPlaying
 import com.vickyplay.app.playback.PlaybackService
+import com.vickyplay.app.ui.theme.ThemeManager
 import com.vickyplay.app.util.Format
 import kotlinx.coroutines.launch
 
@@ -44,8 +45,10 @@ class AudioPlayerActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeManager.apply(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_audio_player)
+        ThemeManager.applyBackground(findViewById(R.id.root))
 
         art = findViewById(R.id.art)
         songTitle = findViewById(R.id.songTitle)
@@ -124,10 +127,12 @@ class AudioPlayerActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        ThemeManager.setBackgroundActive(findViewById(R.id.root), true)
         handler.post(ticker)
     }
 
     override fun onStop() {
+        ThemeManager.setBackgroundActive(findViewById(R.id.root), false)
         handler.removeCallbacks(ticker)
         super.onStop()
     }
@@ -150,12 +155,7 @@ class AudioPlayerActivity : AppCompatActivity() {
     private fun updateHeart(np: NowPlaying) {
         val fav = FavouriteStore.isFavourite(np.id)
         heart.setImageResource(if (fav) R.drawable.ic_favourite_filled else R.drawable.ic_favourite)
-        heart.setColorFilter(
-            androidx.core.content.ContextCompat.getColor(
-                this,
-                if (fav) R.color.red else R.color.text,
-            ),
-        )
+        heart.setColorFilter(if (fav) ThemeManager.accent(this) else ThemeManager.text(this))
     }
 
     private fun toggleFavourite() {

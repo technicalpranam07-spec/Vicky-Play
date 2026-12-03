@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:background="?attr/vpBg"
     android:orientation="vertical">
 
     <TextView
@@ -12,15 +13,16 @@
         android:paddingTop="16dp"
         android:paddingBottom="10dp"
         android:text="@string/nav_audio"
-        android:textColor="@color/text"
+        android:textColor="?attr/vpText"
         android:textSize="24sp"
         android:textStyle="bold" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="50dp"
         android:layout_marginHorizontal="16dp"
         android:background="@drawable/bg_search"
+        android:elevation="2dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="14dp"
@@ -31,7 +33,7 @@
             android:layout_height="20dp"
             android:contentDescription="@null"
             android:src="@drawable/ic_search"
-            android:tint="@color/text_dim" />
+            android:tint="?attr/vpTextDim" />
 
         <EditText
             android:id="@+id/searchInput"
@@ -44,14 +46,14 @@
             android:imeOptions="actionSearch"
             android:inputType="text"
             android:maxLines="1"
-            android:textColor="@color/text"
-            android:textColorHint="@color/text_dim"
+            android:textColor="?attr/vpText"
+            android:textColorHint="?attr/vpTextDim"
             android:textSize="15sp" />
 
         <ImageView
             android:id="@+id/searchButton"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:background="@drawable/bg_circle_red"
             android:contentDescription="@string/search"
             android:padding="8dp"
@@ -78,6 +80,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            android:indeterminateTint="?attr/vpAccent"
             android:visibility="gone" />
 
         <TextView
@@ -88,7 +91,7 @@
             android:gravity="center"
             android:paddingHorizontal="32dp"
             android:text="@string/audio_empty"
-            android:textColor="@color/text_dim"
+            android:textColor="?attr/vpTextDim"
             android:textSize="14sp"
             android:visibility="gone" />
     </FrameLayout>

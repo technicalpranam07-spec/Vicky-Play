@@ -28,6 +28,7 @@ import com.vickyplay.app.data.FavouriteStore
 import com.vickyplay.app.extractor.Extractor
 import com.vickyplay.app.extractor.VideoItem
 import com.vickyplay.app.playback.PlaybackService
+import com.vickyplay.app.ui.theme.ThemeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -53,8 +54,10 @@ class PlayerActivity : AppCompatActivity() {
     private var allowPipOnLeave = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeManager.apply(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_player)
+        ThemeManager.applyBackground(findViewById(R.id.root))
 
         videoId = intent.getStringExtra(EXTRA_ID)
         title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
@@ -193,10 +196,7 @@ class PlayerActivity : AppCompatActivity() {
         val fav = id != null && FavouriteStore.isFavourite(id)
         heart.setImageResource(if (fav) R.drawable.ic_favourite_filled else R.drawable.ic_favourite)
         heart.imageTintList = android.content.res.ColorStateList.valueOf(
-            androidx.core.content.ContextCompat.getColor(
-                this,
-                if (fav) R.color.red else R.color.text,
-            ),
+            if (fav) ThemeManager.accent(this) else ThemeManager.text(this),
         )
     }
 
@@ -279,10 +279,12 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        ThemeManager.setBackgroundActive(findViewById(R.id.root), true)
         PlaybackService.playerFlow.value?.let { playerView.player = it }
     }
 
     override fun onStop() {
+        ThemeManager.setBackgroundActive(findViewById(R.id.root), false)
         if (!inPip) playerView.player = null
         super.onStop()
     }

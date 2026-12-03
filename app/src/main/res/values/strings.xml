@@ -42,6 +42,12 @@
     <string name="settings_appearance">Appearance</string>
     <string name="settings_dark_mode">Dark mode</string>
     <string name="settings_dark_desc">Switch between dark and light theme</string>
+    <string name="settings_theme_vr">VR Theme</string>
+    <string name="settings_theme_vr_desc">Black, metallic and neon red premium experience</string>
+    <string name="settings_theme_dark">Dark Mode</string>
+    <string name="settings_theme_dark_desc">Clean dark interface with minimal red accents</string>
+    <string name="settings_theme_light">Light Mode</string>
+    <string name="settings_theme_light_desc">Bright interface with red accents</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_made_for">Made for Vickyyyy Varma</string>

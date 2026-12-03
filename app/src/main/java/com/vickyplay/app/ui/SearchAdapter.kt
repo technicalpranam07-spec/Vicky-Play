@@ -7,6 +7,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.vickyplay.app.R
+import com.vickyplay.app.ui.theme.ThemeManager
 import com.vickyplay.app.extractor.VideoItem
 
 class SearchAdapter(
@@ -23,6 +24,7 @@ class SearchAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_video, parent, false)
+        ThemeManager.styleCard(view)
         return Holder(view)
     }
 

@@ -7,6 +7,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.vickyplay.app.R
+import com.vickyplay.app.ui.theme.ThemeManager
 import com.vickyplay.app.data.FavItem
 import com.vickyplay.app.util.Format
 
@@ -25,6 +26,7 @@ class FavouriteAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_favourite, parent, false)
+        ThemeManager.styleCard(view)
         return Holder(view)
     }
 

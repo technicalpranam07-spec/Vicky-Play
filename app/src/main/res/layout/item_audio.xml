@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:background="?android:attr/selectableItemBackground"
     android:orientation="vertical"
-    android:padding="7dp">
+    android:padding="8dp">
 
     <com.vickyplay.app.ui.AspectFrameLayout
         android:layout_width="match_parent"
@@ -57,7 +57,7 @@
         android:layout_marginTop="7dp"
         android:ellipsize="end"
         android:maxLines="2"
-        android:textColor="@color/text"
+        android:textColor="?attr/vpText"
         android:textSize="12sp"
         android:textStyle="bold" />
 
@@ -68,6 +68,6 @@
         android:layout_marginTop="3dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:textColor="@color/text_dim"
+        android:textColor="?attr/vpTextDim"
         android:textSize="11sp" />
 </LinearLayout>

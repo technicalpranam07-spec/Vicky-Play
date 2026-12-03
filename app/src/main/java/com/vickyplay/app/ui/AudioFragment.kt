@@ -18,6 +18,7 @@ import com.vickyplay.app.R
 import com.vickyplay.app.extractor.Extractor
 import com.vickyplay.app.extractor.VideoItem
 import com.vickyplay.app.playback.PlaybackService
+import com.vickyplay.app.ui.theme.ThemeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,6 +37,7 @@ class AudioFragment : Fragment(R.layout.fragment_audio) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        ThemeManager.applyBackground(view)
         progress = view.findViewById(R.id.progress)
         emptyText = view.findViewById(R.id.emptyText)
 
@@ -145,5 +147,15 @@ class AudioFragment : Fragment(R.layout.fragment_audio) {
 
     private companion object {
         const val DEFAULT_QUERY = "trending songs"
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ThemeManager.setBackgroundActive(view, true)
+    }
+
+    override fun onStop() {
+        ThemeManager.setBackgroundActive(view, false)
+        super.onStop()
     }
 }

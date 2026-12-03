@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:background="?attr/vpBg"
     android:orientation="vertical">
 
     <LinearLayout
@@ -20,7 +21,8 @@
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/nav_home"
             android:padding="10dp"
-            android:src="@drawable/ic_back" />
+            android:src="@drawable/ic_back"
+            android:tint="?attr/vpText" />
 
         <TextView
             android:layout_width="0dp"
@@ -28,7 +30,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:text="@string/now_playing"
-            android:textColor="@color/text"
+            android:textColor="?attr/vpText"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -69,7 +71,7 @@
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="2"
-        android:textColor="@color/text"
+        android:textColor="?attr/vpText"
         android:textSize="19sp"
         android:textStyle="bold" />
 
@@ -82,7 +84,7 @@
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
-        android:textColor="@color/text_dim"
+        android:textColor="?attr/vpTextDim"
         android:textSize="13sp" />
 
     <SeekBar
@@ -92,9 +94,9 @@
         android:layout_marginHorizontal="24dp"
         android:layout_marginTop="18dp"
         android:max="1000"
-        android:progressBackgroundTint="@color/divider"
-        android:progressTint="@color/red"
-        android:thumbTint="@color/red" />
+        android:progressBackgroundTint="?attr/vpDivider"
+        android:progressTint="?attr/vpAccent"
+        android:thumbTint="?attr/vpAccent" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -108,7 +110,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="0:00"
-            android:textColor="@color/text_dim"
+            android:textColor="?attr/vpTextDim"
             android:textSize="11sp" />
 
         <TextView
@@ -116,7 +118,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="0:00"
-            android:textColor="@color/text_dim"
+            android:textColor="?attr/vpTextDim"
             android:textSize="11sp" />
     </LinearLayout>
 
@@ -135,7 +137,7 @@
             android:contentDescription="@null"
             android:padding="15dp"
             android:src="@drawable/ic_prev"
-            android:tint="@color/text" />
+            android:tint="?attr/vpText" />
 
         <ImageView
             android:id="@+id/playPause"
@@ -156,7 +158,7 @@
             android:contentDescription="@null"
             android:padding="15dp"
             android:src="@drawable/ic_next"
-            android:tint="@color/text" />
+            android:tint="?attr/vpText" />
     </LinearLayout>
 
     <TextView
@@ -165,7 +167,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:gravity="center"
-        android:textColor="@color/text_dim"
+        android:textColor="?attr/vpTextDim"
         android:textSize="11sp" />
 
     <TextView
@@ -178,7 +180,7 @@
         android:paddingHorizontal="16dp"
         android:paddingVertical="8dp"
         android:text="@string/switch_to_video"
-        android:textColor="@color/red"
+        android:textColor="?attr/vpAccent"
         android:textSize="13sp"
         android:textStyle="bold" />
 
@@ -189,7 +191,7 @@
         android:layout_marginHorizontal="28dp"
         android:layout_marginTop="6dp"
         android:gravity="center"
-        android:textColor="@color/red"
+        android:textColor="?attr/vpAccent"
         android:textSize="12sp"
         android:visibility="gone" />
 </LinearLayout>

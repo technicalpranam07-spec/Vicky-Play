@@ -25,6 +25,18 @@ class PoTokenGenerator : PoTokenProvider {
 
     fun getCachedWebClientPoToken(): PoTokenResult? = poToken
 
+    fun reset() {
+        synchronized(WebPoTokenGenLock) {
+            val generator = webPoTokenGenerator
+            webPoTokenGenerator = null
+            webPoTokenVisitorData = null
+            poToken = null
+            if (generator != null) {
+                Handler(Looper.getMainLooper()).post { runCatching { generator.close() } }
+            }
+        }
+    }
+
     override fun getWebClientPoToken(videoId: String): PoTokenResult? {
         if (!supportsWebView) {
             return null
