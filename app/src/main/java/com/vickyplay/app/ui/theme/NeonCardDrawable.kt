@@ -148,6 +148,22 @@ class NeonCardDrawable : Drawable() {
         }
     }
 
+    override fun getOutline(outline: android.graphics.Outline) {
+        val b = bounds
+        if (b.isEmpty) {
+            outline.setEmpty()
+            return
+        }
+        val pad = 6f * density
+        outline.setRoundRect(
+            b.left + pad.toInt(),
+            b.top + pad.toInt(),
+            b.right - pad.toInt(),
+            b.bottom - pad.toInt(),
+            radius,
+        )
+    }
+
     override fun setAlpha(alpha: Int) {
         fillPaint.alpha = alpha
     }
